@@ -1,0 +1,66 @@
+---
+# --- Installation ---
+- name: Installer le prérequis de gestion des dépôts
+  ansible.builtin.apt:
+    name: python3-debian
+    state: present
+
+- name: Ajouter le dépôt officiel Tailscale
+  ansible.builtin.deb822_repository:
+    name: tailscale
+    types: deb
+    uris: https://pkgs.tailscale.com/stable/ubuntu
+    suites: "{{ tailscale_release }}"
+    components: main
+    signed_by: "https://pkgs.tailscale.com/stable/ubuntu/{{ tailscale_release }}.noarmor.gpg"
+
+- name: Installer Tailscale
+  ansible.builtin.apt:
+    name: tailscale
+    state: present
+    update_cache: true
+
+- name: Activer et démarrer le service tailscaled
+  ansible.builtin.service:
+    name: tailscaled
+    state: started
+    enabled: true
+
+# --- Inscription dans le réseau Tailscale ---
+- name: Lire l'état de Tailscale
+  ansible.builtin.command: tailscale status --json
+  register: tailscale_status
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Déterminer si la machine est déjà connectée
+  ansible.builtin.set_fact:
+    tailscale_connected: >-
+      {{ tailscale_status.rc == 0
+         and (tailscale_status.stdout | from_json).BackendState == 'Running' }}
+
+- name: Vérifier que la clé d'authentification est disponible
+  ansible.builtin.assert:
+    that:
+      - vault_tailscale_authkey is defined
+      - vault_tailscale_authkey | length > 0
+    fail_msg: "vault_tailscale_authkey manquant : le renseigner dans group_vars/all/vault.yml (ansible-vault)."
+  when: not tailscale_connected
+
+- name: Connecter la machine au réseau Tailscale
+  ansible.builtin.command: >-
+    tailscale up
+    --authkey={{ vault_tailscale_authkey }}
+    --hostname={{ tailscale_hostname }}
+  no_log: true
+  changed_when: true
+  when: not tailscale_connected
+
+# --- Pare-feu ---
+- name: Autoriser le trafic entrant via l'interface Tailscale
+  community.general.ufw:
+    rule: allow
+    interface: tailscale0
+    direction: in
+    comment: Tailscale

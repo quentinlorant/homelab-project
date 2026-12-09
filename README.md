@@ -37,7 +37,7 @@ Infrastructure as Code de mon homelab personnel : un mini-PC sous **Ubuntu Serve
 | `base` | hostname, fuseau horaire, mises à jour, paquets, arborescence `/srv` | ✅ |
 | `securite` | SSH durci (clé uniquement), pare-feu UFW, mises à jour de sécurité automatiques | ✅ |
 | `podman` | Podman rootless, linger, socket API | 🔜 |
-| `tailscale` | accès distant via VPN mesh WireGuard | 🔜 |
+| `tailscale` | accès distant via VPN mesh WireGuard, pare-feu ouvert sur l'interface Tailscale | ✅ |
 | `syncthing` | synchronisation des vaults Obsidian | 🔜 |
 | `homepage` | tableau de bord | 🔜 |
 | `gatus` | supervision et alertes | 🔜 |
@@ -68,6 +68,15 @@ ansible-playbook site.yml -K --tags securite
 
 `-K` demande le mot de passe `sudo` de l'utilisateur distant.
 
+### Secrets
+
+Les secrets (clé d'authentification Tailscale, etc.) sont chiffrés avec **ansible-vault** dans `group_vars/all/vault.yml`. Le mot de passe du vault est lu depuis le fichier `.vault_pass`, exclu du dépôt.
+
+```bash
+# Éditer les secrets
+ansible-vault edit group_vars/all/vault.yml
+```
+
 ## Structure
 
 ```
@@ -76,10 +85,13 @@ ansible-playbook site.yml -K --tags securite
 ├── site.yml                 # playbook principal
 ├── requirements.yml         # collections Ansible
 ├── inventory/hosts.yml      # inventaire
-├── group_vars/all/vars.yml  # variables globales
+├── group_vars/all/
+│   ├── vars.yml             # variables globales
+│   └── vault.yml            # secrets chiffrés (ansible-vault)
 └── roles/
     ├── base/
-    └── securite/
+    ├── securite/
+    └── tailscale/
 ```
 
 ## Licence

@@ -1,0 +1,6 @@
+---
+# Version d'Ubuntu utilisée pour le dépôt Tailscale (ex. "resolute" pour 26.04)
+tailscale_release: "{{ ansible_facts['distribution_release'] }}"
+
+# Nom de la machine dans le réseau Tailscale (MagicDNS)
+tailscale_hostname: "{{ homelab_hostname }}"
