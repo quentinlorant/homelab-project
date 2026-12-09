@@ -1,0 +1,8 @@
+---
+# SSH
+securite_ssh_port: 22
+securite_ssh_max_auth_tries: 3
+
+# Mises à jour de sécurité automatiques
+securite_auto_reboot: false
+securite_auto_reboot_time: "04:30"

@@ -1,0 +1,13 @@
+# Mot de passe ansible-vault : ne jamais versionner
+.vault_pass
+.vault_pass.txt
+
+# Fichiers temporaires Ansible
+*.retry
+.ansible/
+
+# Éditeurs / système
+.vscode/
+.idea/
+*.swp
+.DS_Store

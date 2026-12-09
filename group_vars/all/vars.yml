@@ -1,0 +1,19 @@
+---
+# --- Identité de la machine ---
+homelab_hostname: homelab-project
+homelab_admin_user: ninetol
+homelab_timezone: Europe/Paris
+
+# --- Réseau ---
+homelab_lan_subnet: 192.168.1.0/24
+
+# --- Stockage ---
+# Disque de données (NVMe 1 To) monté sur /srv
+homelab_data_root: /srv
+homelab_data_dirs:
+  - vaults
+  - containers
+  - backups
+
+# --- Domaine (à renseigner plus tard pour Caddy + HTTPS) ---
+homelab_domain: ""

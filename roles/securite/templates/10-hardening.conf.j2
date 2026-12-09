@@ -1,0 +1,11 @@
+# {{ ansible_managed }}
+# Durcissement SSH : authentification par clé uniquement
+
+Port {{ securite_ssh_port }}
+PermitRootLogin no
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PubkeyAuthentication yes
+AllowUsers {{ homelab_admin_user }}
+MaxAuthTries {{ securite_ssh_max_auth_tries }}
+X11Forwarding no

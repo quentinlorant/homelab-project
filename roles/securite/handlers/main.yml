@@ -1,0 +1,11 @@
+---
+- name: Valider la configuration SSH
+  ansible.builtin.command: /usr/sbin/sshd -t
+  changed_when: false
+  listen: Recharger SSH
+
+- name: Recharger le service SSH
+  ansible.builtin.service:
+    name: ssh
+    state: reloaded
+  listen: Recharger SSH

@@ -1,0 +1,16 @@
+---
+base_packages:
+  - curl
+  - wget
+  - git
+  - vim
+  - htop
+  - btop
+  - tmux
+  - tree
+  - jq
+  - unzip
+  - rsync
+  - ca-certificates
+  - bash-completion
+  - dnsutils

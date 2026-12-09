@@ -1,0 +1,45 @@
+---
+- name: Vérifier que le disque de données est bien monté sur /srv
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['mounts'] | selectattr('mount', 'equalto', homelab_data_root) | list | length == 1
+    fail_msg: "{{ homelab_data_root }} n'est pas un point de montage : vérifier le disque de données."
+    success_msg: "{{ homelab_data_root }} est bien monté."
+
+- name: Définir le hostname
+  ansible.builtin.hostname:
+    name: "{{ homelab_hostname }}"
+
+- name: Définir le fuseau horaire
+  community.general.timezone:
+    name: "{{ homelab_timezone }}"
+
+- name: Mettre à jour le cache apt et les paquets
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+    upgrade: safe
+
+- name: Installer les paquets de base
+  ansible.builtin.apt:
+    name: "{{ base_packages }}"
+    state: present
+
+- name: Créer l'arborescence de données
+  ansible.builtin.file:
+    path: "{{ homelab_data_root }}/{{ item }}"
+    state: directory
+    owner: "{{ homelab_admin_user }}"
+    group: "{{ homelab_admin_user }}"
+    mode: "0750"
+  loop: "{{ homelab_data_dirs }}"
+
+- name: Vérifier si un redémarrage est nécessaire
+  ansible.builtin.stat:
+    path: /var/run/reboot-required
+  register: base_reboot_required
+
+- name: Signaler un redémarrage en attente
+  ansible.builtin.debug:
+    msg: "Un redémarrage est nécessaire (mise à jour du noyau ou de bibliothèques système)."
+  when: base_reboot_required.stat.exists

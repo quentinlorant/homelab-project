@@ -1,0 +1,5 @@
+// {{ ansible_managed }}
+Unattended-Upgrade::Remove-Unused-Kernel-Packages "true";
+Unattended-Upgrade::Remove-Unused-Dependencies "true";
+Unattended-Upgrade::Automatic-Reboot "{{ securite_auto_reboot | lower }}";
+Unattended-Upgrade::Automatic-Reboot-Time "{{ securite_auto_reboot_time }}";

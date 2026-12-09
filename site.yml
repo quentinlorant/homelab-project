@@ -1,0 +1,10 @@
+---
+- name: Configuration du homelab
+  hosts: homelab
+  become: true
+
+  roles:
+    - role: base
+      tags: [base]
+    - role: securite
+      tags: [securite]

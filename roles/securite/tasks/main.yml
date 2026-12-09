@@ -1,0 +1,71 @@
+---
+# --- SSH ---
+- name: Vérifier qu'une clé SSH est autorisée pour l'utilisateur admin
+  ansible.builtin.stat:
+    path: "/home/{{ homelab_admin_user }}/.ssh/authorized_keys"
+  register: securite_authorized_keys
+
+- name: Bloquer si aucune clé n'est présente (évite de se verrouiller dehors)
+  ansible.builtin.assert:
+    that:
+      - securite_authorized_keys.stat.exists
+      - securite_authorized_keys.stat.size > 0
+    fail_msg: "Aucune clé dans authorized_keys : durcissement SSH annulé."
+
+- name: Déployer la configuration SSH durcie
+  ansible.builtin.template:
+    src: 10-hardening.conf.j2
+    dest: /etc/ssh/sshd_config.d/10-hardening.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Recharger SSH
+
+# --- Pare-feu ---
+- name: Installer UFW
+  ansible.builtin.apt:
+    name: ufw
+    state: present
+
+- name: Autoriser SSH depuis le réseau local (avec limitation de débit)
+  community.general.ufw:
+    rule: limit
+    port: "{{ securite_ssh_port }}"
+    proto: tcp
+    from_ip: "{{ homelab_lan_subnet }}"
+    comment: SSH LAN
+
+- name: Politique par défaut - sortant autorisé
+  community.general.ufw:
+    direction: outgoing
+    default: allow
+
+- name: Politique par défaut - entrant refusé et activation du pare-feu
+  community.general.ufw:
+    direction: incoming
+    default: deny
+    state: enabled
+
+# --- Mises à jour automatiques ---
+- name: Installer unattended-upgrades
+  ansible.builtin.apt:
+    name: unattended-upgrades
+    state: present
+
+- name: Activer les mises à jour automatiques quotidiennes
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Configurer le nettoyage et le redémarrage automatique
+  ansible.builtin.template:
+    src: 52-homelab-unattended-upgrades.j2
+    dest: /etc/apt/apt.conf.d/52-homelab-unattended-upgrades
+    owner: root
+    group: root
+    mode: "0644"
