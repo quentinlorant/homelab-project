@@ -1,0 +1,107 @@
+---
+- name: Récupérer les informations de l'utilisateur
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ syncthing_user }}"
+
+- name: Mémoriser l'UID et le dossier personnel
+  ansible.builtin.set_fact:
+    syncthing_uid: "{{ ansible_facts['getent_passwd'][syncthing_user][1] }}"
+    syncthing_home: "{{ ansible_facts['getent_passwd'][syncthing_user][4] }}"
+
+# --- Données ---
+- name: Créer le dossier de configuration de Syncthing
+  ansible.builtin.file:
+    path: "{{ syncthing_data_dir }}"
+    state: directory
+    owner: "{{ syncthing_user }}"
+    group: "{{ syncthing_user }}"
+    mode: "0750"
+
+- name: Créer un dossier par vault
+  ansible.builtin.file:
+    path: "{{ syncthing_vaults_root }}/{{ item }}"
+    state: directory
+    owner: "{{ syncthing_user }}"
+    group: "{{ syncthing_user }}"
+    mode: "0750"
+  loop: "{{ syncthing_vaults }}"
+
+# --- Image ---
+- name: Vérifier si l'image Syncthing est déjà présente
+  ansible.builtin.command: "podman image exists {{ syncthing_image }}"
+  register: syncthing_image_check
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  become: true
+  become_user: "{{ syncthing_user }}"
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ syncthing_uid }}"
+
+- name: Télécharger l'image Syncthing
+  ansible.builtin.command: "podman pull {{ syncthing_image }}"
+  register: syncthing_pull
+  until: syncthing_pull.rc == 0
+  retries: 3
+  delay: 30
+  when: syncthing_image_check.rc != 0
+  become: true
+  become_user: "{{ syncthing_user }}"
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ syncthing_uid }}"
+
+# --- Conteneur (Quadlet) ---
+- name: Déployer la définition Quadlet de Syncthing
+  ansible.builtin.template:
+    src: syncthing.container.j2
+    dest: "{{ syncthing_home }}/.config/containers/systemd/syncthing.container"
+    owner: "{{ syncthing_user }}"
+    group: "{{ syncthing_user }}"
+    mode: "0644"
+  notify: Redémarrer Syncthing
+
+- name: Prendre en compte une définition nouvelle ou modifiée
+  ansible.builtin.meta: flush_handlers
+
+- name: S'assurer que Syncthing est démarré
+  ansible.builtin.systemd_service:
+    name: syncthing.service
+    scope: user
+    state: started
+    daemon_reload: true
+  become: true
+  become_user: "{{ syncthing_user }}"
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ syncthing_uid }}"
+
+# --- Pare-feu (réseau local ; Tailscale est déjà autorisé) ---
+- name: Autoriser Syncthing depuis le réseau local
+  community.general.ufw:
+    rule: allow
+    port: "{{ item.port }}"
+    proto: "{{ item.proto }}"
+    from_ip: "{{ homelab_lan_subnet }}"
+    comment: "{{ item.comment }}"
+  loop:
+    - { port: "{{ syncthing_gui_port }}", proto: tcp, comment: "Syncthing interface" }
+    - { port: "{{ syncthing_sync_port }}", proto: tcp, comment: "Syncthing synchro" }
+    - { port: "{{ syncthing_sync_port }}", proto: udp, comment: "Syncthing synchro QUIC" }
+    - { port: "{{ syncthing_discovery_port }}", proto: udp, comment: "Syncthing découverte" }
+  loop_control:
+    label: "{{ item.port }}/{{ item.proto }}"
+
+# --- Vérification ---
+- name: Attendre que Syncthing réponde
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ syncthing_gui_port }}/rest/noauth/health"
+    status_code: 200
+  register: syncthing_health
+  until: syncthing_health.status == 200
+  retries: 30
+  delay: 10
+  check_mode: false
+
+- name: Afficher l'adresse de l'interface
+  ansible.builtin.debug:
+    msg: "Syncthing est en ligne : http://{{ homelab_hostname }}:{{ syncthing_gui_port }}"

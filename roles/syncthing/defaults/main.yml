@@ -1,0 +1,19 @@
+---
+syncthing_user: "{{ homelab_admin_user }}"
+
+# Image officielle (mise à jour automatique via podman-auto-update)
+syncthing_image: docker.io/syncthing/syncthing:latest
+
+# Ports (réseau de l'hôte)
+syncthing_gui_port: 8384
+syncthing_sync_port: 22000
+syncthing_discovery_port: 21027
+
+# Configuration et base interne de Syncthing
+syncthing_data_dir: "{{ homelab_data_root }}/containers/syncthing"
+
+# Dossier parent des vaults, monté sous /vaults dans le conteneur
+syncthing_vaults_root: "{{ homelab_data_root }}/vaults"
+syncthing_vaults:
+  - pro
+  - knight

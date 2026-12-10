@@ -1,0 +1,32 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Syncthing - synchronisation des vaults
+
+[Container]
+ContainerName=syncthing
+Image={{ syncthing_image }}
+AutoUpdate=registry
+HostName={{ homelab_hostname }}
+
+# Réseau de l'hôte : nécessaire à la découverte des appareils sur le réseau local
+Network=host
+
+# L'utilisateur interne (UID 1000) correspond à {{ syncthing_user }} sur l'hôte
+UserNS=keep-id:uid=1000,gid=1000
+Environment=PUID=1000
+Environment=PGID=1000
+
+Volume={{ syncthing_data_dir }}:/var/syncthing
+Volume={{ syncthing_vaults_root }}:/vaults
+
+Environment=TZ={{ homelab_timezone }}
+Environment=STGUIADDRESS=0.0.0.0:{{ syncthing_gui_port }}
+
+[Service]
+Restart=always
+RestartSec=30
+# Le premier démarrage peut nécessiter le téléchargement de l'image
+TimeoutStartSec=900
+
+[Install]
+WantedBy=default.target

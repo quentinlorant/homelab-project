@@ -14,3 +14,5 @@
       tags: [podman]
     - role: n8n
       tags: [n8n]
+    - role: syncthing
+      tags: [syncthing]
