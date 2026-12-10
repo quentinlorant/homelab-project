@@ -1,0 +1,29 @@
+---
+homepage_user: "{{ homelab_admin_user }}"
+
+# Image officielle (mise à jour automatique via podman-auto-update)
+homepage_image: ghcr.io/gethomepage/homepage:latest
+
+homepage_port: 3000
+homepage_data_dir: "{{ homelab_data_root }}/containers/homepage"
+
+# Adresses autorisées à afficher la page (protection intégrée de Homepage)
+homepage_allowed_hosts:
+  - "{{ homelab_hostname }}:{{ homepage_port }}"
+  - "{{ ansible_facts['default_ipv4']['address'] }}:{{ homepage_port }}"
+  - "{{ ansible_facts['tailscale0']['ipv4']['address'] | default('127.0.0.1') }}:{{ homepage_port }}"
+
+# Apparence
+homepage_title: Homelab
+homepage_theme: dark
+homepage_color: slate
+# URL d'une image de fond (vide = aucune)
+homepage_background: ""
+
+# Météo (Open-Meteo, sans clé d'API)
+homepage_weather_label: Chambéry
+homepage_weather_latitude: 45.5646
+homepage_weather_longitude: 5.9178
+
+# Liens rapides
+homepage_github_user: quentinlorant

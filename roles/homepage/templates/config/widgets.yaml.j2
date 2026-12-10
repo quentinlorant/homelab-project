@@ -1,0 +1,38 @@
+# {{ ansible_managed }}
+- greeting:
+    text_size: xl
+    text: {{ homepage_title }}
+
+- resources:
+    label: Serveur
+    cpu: true
+    memory: true
+    cputemp: true
+    uptime: true
+    units: metric
+
+- resources:
+    label: Système
+    disk: /
+
+- resources:
+    label: Données
+    disk: {{ homelab_data_root }}
+
+- openmeteo:
+    label: {{ homepage_weather_label }}
+    latitude: {{ homepage_weather_latitude }}
+    longitude: {{ homepage_weather_longitude }}
+    units: metric
+    cache: 15
+
+- datetime:
+    locale: fr
+    text_size: l
+    format:
+      dateStyle: full
+      timeStyle: short
+
+- search:
+    provider: duckduckgo
+    target: _blank

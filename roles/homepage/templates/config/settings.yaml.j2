@@ -1,0 +1,27 @@
+# {{ ansible_managed }}
+title: {{ homepage_title }}
+language: fr
+theme: {{ homepage_theme }}
+color: {{ homepage_color }}
+headerStyle: boxed
+statusStyle: dot
+cardBlur: md
+hideVersion: true
+target: _blank
+{% if homepage_background %}
+background:
+  image: {{ homepage_background }}
+  blur: sm
+  brightness: 50
+  saturate: 50
+{% endif %}
+
+layout:
+  Services:
+    style: row
+    columns: 3
+    icon: mdi-server
+  Accès:
+    style: row
+    columns: 3
+    icon: mdi-key-chain

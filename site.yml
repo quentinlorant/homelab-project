@@ -16,3 +16,5 @@
       tags: [n8n]
     - role: syncthing
       tags: [syncthing]
+    - role: homepage
+      tags: [homepage]

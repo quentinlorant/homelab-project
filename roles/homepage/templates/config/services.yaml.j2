@@ -1,0 +1,35 @@
+# {{ ansible_managed }}
+- Services:
+    - n8n:
+        icon: n8n.png
+        href: http://{{ homelab_hostname }}:5678
+        description: Automatisation et veille
+        siteMonitor: http://127.0.0.1:5678/healthz
+        server: podman
+        container: n8n
+        showStats: true
+
+    - Syncthing:
+        icon: syncthing.png
+        href: http://{{ homelab_hostname }}:8384
+        description: Synchronisation des vaults
+        siteMonitor: http://127.0.0.1:8384/rest/noauth/health
+        server: podman
+        container: syncthing
+        showStats: true
+
+- Accès:
+    - Tailscale:
+        icon: tailscale.png
+        href: https://login.tailscale.com/admin/machines
+        description: Réseau privé et appareils
+
+    - GitHub:
+        icon: github.png
+        href: https://github.com/{{ homepage_github_user }}/homelab-project
+        description: Dépôt Ansible du homelab
+
+    - Docker Hub:
+        icon: docker.png
+        href: https://hub.docker.com
+        description: Registre des images

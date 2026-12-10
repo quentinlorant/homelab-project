@@ -1,0 +1,109 @@
+---
+- name: Récupérer les informations de l'utilisateur
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ homepage_user }}"
+
+- name: Mémoriser l'UID et le dossier personnel
+  ansible.builtin.set_fact:
+    homepage_uid: "{{ ansible_facts['getent_passwd'][homepage_user][1] }}"
+    homepage_home: "{{ ansible_facts['getent_passwd'][homepage_user][4] }}"
+
+# --- Configuration ---
+- name: Créer les dossiers de Homepage
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ homepage_user }}"
+    group: "{{ homepage_user }}"
+    mode: "0750"
+  loop:
+    - "{{ homepage_data_dir }}"
+    - "{{ homepage_data_dir }}/config"
+
+# Homepage recharge seul ses fichiers de configuration : pas de redémarrage nécessaire
+- name: Déployer la configuration du tableau de bord
+  ansible.builtin.template:
+    src: "config/{{ item }}.j2"
+    dest: "{{ homepage_data_dir }}/config/{{ item }}"
+    owner: "{{ homepage_user }}"
+    group: "{{ homepage_user }}"
+    mode: "0640"
+  loop:
+    - settings.yaml
+    - services.yaml
+    - widgets.yaml
+    - docker.yaml
+    - bookmarks.yaml
+
+# --- Image ---
+- name: Vérifier si l'image Homepage est déjà présente
+  ansible.builtin.command: "podman image exists {{ homepage_image }}"
+  register: homepage_image_check
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  become: true
+  become_user: "{{ homepage_user }}"
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ homepage_uid }}"
+
+- name: Télécharger l'image Homepage
+  ansible.builtin.command: "podman pull {{ homepage_image }}"
+  register: homepage_pull
+  until: homepage_pull.rc == 0
+  retries: 3
+  delay: 30
+  when: homepage_image_check.rc != 0
+  become: true
+  become_user: "{{ homepage_user }}"
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ homepage_uid }}"
+
+# --- Conteneur (Quadlet) ---
+- name: Déployer la définition Quadlet de Homepage
+  ansible.builtin.template:
+    src: homepage.container.j2
+    dest: "{{ homepage_home }}/.config/containers/systemd/homepage.container"
+    owner: "{{ homepage_user }}"
+    group: "{{ homepage_user }}"
+    mode: "0644"
+  notify: Redémarrer Homepage
+
+- name: Prendre en compte une définition nouvelle ou modifiée
+  ansible.builtin.meta: flush_handlers
+
+- name: S'assurer que Homepage est démarré
+  ansible.builtin.systemd_service:
+    name: homepage.service
+    scope: user
+    state: started
+    daemon_reload: true
+  become: true
+  become_user: "{{ homepage_user }}"
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ homepage_uid }}"
+
+# --- Pare-feu ---
+- name: Autoriser l'accès à Homepage depuis le réseau local
+  community.general.ufw:
+    rule: allow
+    port: "{{ homepage_port }}"
+    proto: tcp
+    from_ip: "{{ homelab_lan_subnet }}"
+    comment: Homepage LAN
+
+# --- Vérification ---
+- name: Attendre que Homepage réponde
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ homepage_port }}/"
+    status_code: 200
+  register: homepage_health
+  until: homepage_health.status == 200
+  retries: 30
+  delay: 10
+  check_mode: false
+
+- name: Afficher l'adresse du tableau de bord
+  ansible.builtin.debug:
+    msg: "Homepage est en ligne : http://{{ homelab_hostname }}:{{ homepage_port }}"

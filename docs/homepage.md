@@ -1,0 +1,131 @@
+# Homepage
+
+Tableau de bord du homelab : point d'entrée unique vers les services, avec leur état, les ressources du serveur et quelques informations pratiques. C'est la seule interface graphique transverse du projet ; les actions d'administration passent par SSH et Ansible.
+
+## En bref
+
+| | |
+|---|---|
+| Rôle Ansible | [`roles/homepage`](../roles/homepage) |
+| Image | `ghcr.io/gethomepage/homepage:latest` |
+| Exécution | Podman **rootless** (utilisateur `ninetol`), service systemd généré par **Quadlet** |
+| Réseau | réseau de l'hôte (`Network=host`) |
+| Accès | `http://homelab-project:3000` (réseau local et Tailscale) |
+| Configuration | `/srv/containers/homepage/config`, **générée par Ansible** |
+| Mise à jour | automatique, via `podman-auto-update.timer` |
+
+## Principe
+
+```mermaid
+flowchart LR
+    subgraph PC["Poste de contrôle"]
+        ANS["Ansible<br/>roles/homepage"]
+    end
+
+    subgraph SRV["Serveur homelab-project"]
+        CFG[("/srv/containers/homepage/config<br/>settings · services · widgets<br/>docker · bookmarks")]
+        HP["Homepage<br/>conteneur rootless"]
+        SOCK["Socket API Podman"]
+        N8N["n8n :5678"]
+        STS["Syncthing :8384"]
+        DISK[("/ et /srv")]
+    end
+
+    NAV["Navigateur<br/>LAN ou Tailscale"]
+    EXT["Open-Meteo · liens externes"]
+
+    ANS -- "génère les fichiers YAML" --> CFG
+    CFG -- "rechargement automatique" --> HP
+    SOCK -- "état et statistiques<br/>des conteneurs" --> HP
+    HP -- "siteMonitor" --> N8N
+    HP -- "siteMonitor" --> STS
+    DISK -- "occupation" --> HP
+    EXT --> HP
+    NAV -- "port 3000" --> HP
+```
+
+1. **Ansible génère les cinq fichiers de configuration** à partir de modèles : apparence (`settings.yaml`), tuiles des services (`services.yaml`), widgets d'en-tête (`widgets.yaml`), source des conteneurs (`docker.yaml`) et favoris (`bookmarks.yaml`).
+2. **Homepage recharge ces fichiers à chaud** : une modification de la configuration ne nécessite pas de redémarrage.
+3. **L'état des conteneurs** (en marche, arrêté, CPU, mémoire) provient du **socket API de Podman**, compatible avec l'API Docker.
+4. **La disponibilité de chaque service** est testée par `siteMonitor`, qui interroge directement son point de santé (`/healthz` pour n8n, `/rest/noauth/health` pour Syncthing).
+5. **Les widgets d'en-tête** affichent les ressources du serveur, l'occupation des deux disques, la météo, la date et une barre de recherche.
+
+## Outils utilisés
+
+| Outil | Rôle dans ce service |
+|---|---|
+| **Homepage** | tableau de bord statique, configuré en YAML |
+| **Podman** (rootless) + **Quadlet** | exécution du conteneur, piloté par systemd |
+| **Socket API Podman** | état et statistiques des conteneurs |
+| **Open-Meteo** | météo, sans clé d'API |
+| **Dashboard Icons** | icônes des services (`n8n.png`, `syncthing.png`…) |
+| **Ansible** | génération de la configuration et déploiement |
+
+## Choix techniques
+
+- **Configuration entièrement générée par Ansible** : le tableau de bord est versionné et reproductible. Une modification faite à la main sur le serveur est écrasée au déploiement suivant ; elle se fait dans les modèles du rôle.
+- **`Network=host`** : Homepage joint les services locaux sur `127.0.0.1`, sans dépendre de la résolution de noms ni du réseau du conteneur.
+- **`HOSTNAME=0.0.0.0`** : force l'écoute sur toutes les interfaces. Avec le réseau de l'hôte, la variable `HOSTNAME` hériterait sinon du nom de la machine, et l'application n'écouterait plus que sur l'adresse locale associée.
+- **`HOMEPAGE_ALLOWED_HOSTS`** : liste des adresses autorisées (nom de la machine, IP locale, IP Tailscale), calculée par Ansible à partir des faits de la machine.
+- **Socket Podman monté en lecture seule** : le montage `:ro` empêche de modifier le fichier, mais l'API reste pleinement utilisable. Le tableau de bord n'est donc exposé qu'au réseau local et à Tailscale. Un proxy de socket filtrant les appels est envisagé.
+- **`/srv` monté en lecture seule** : uniquement pour l'indicateur d'occupation du disque de données.
+
+## Variables
+
+Définies dans [`roles/homepage/defaults/main.yml`](../roles/homepage/defaults/main.yml).
+
+| Variable | Défaut | Rôle |
+|---|---|---|
+| `homepage_image` | `ghcr.io/gethomepage/homepage:latest` | image du conteneur |
+| `homepage_port` | `3000` | port d'écoute |
+| `homepage_allowed_hosts` | nom, IP locale, IP Tailscale | adresses autorisées |
+| `homepage_title` | `Homelab` | titre de la page |
+| `homepage_theme` / `homepage_color` | `dark` / `slate` | apparence |
+| `homepage_background` | *(vide)* | URL d'une image de fond |
+| `homepage_weather_label` | `Chambéry` | libellé de la météo |
+| `homepage_weather_latitude` / `_longitude` | `45.5646` / `5.9178` | position de la météo |
+
+## Déploiement
+
+```bash
+ansible-playbook site.yml -K --tags homepage --diff
+```
+
+### Ajouter un service au tableau de bord
+
+1. Ajouter une entrée dans [`services.yaml.j2`](../roles/homepage/templates/config/services.yaml.j2) : nom, icône, lien, description, et si possible `siteMonitor` et `container`.
+2. Relancer le rôle : la page se met à jour sans redémarrage.
+
+Les noms d'icônes disponibles sont ceux du projet *Dashboard Icons* (`<service>.png`), ou les icônes Material Design (`mdi-<nom>`).
+
+## Exploitation
+
+À exécuter sur le serveur, en tant que `ninetol`.
+
+```bash
+systemctl --user status homepage
+podman logs -f homepage
+systemctl --user restart homepage
+```
+
+## Sauvegarde
+
+Rien d'indispensable : la configuration est entièrement reconstruite par Ansible.
+
+## Dépannage
+
+**« Host validation failed »**
+L'adresse utilisée dans le navigateur ne figure pas dans `homepage_allowed_hosts`. L'adresse refusée apparaît dans `podman logs homepage` : l'ajouter à la variable et relancer le rôle.
+
+**Conteneurs affichés comme inconnus**
+Vérifier que le socket Podman est actif : `systemctl --user status podman.socket`.
+
+**Une tuile reste rouge**
+Tester le point de santé depuis le serveur, par exemple `curl -s http://127.0.0.1:5678/healthz`.
+
+## Évolutions prévues
+
+- **Graphe 3D des vaults** intégré au tableau de bord.
+- Widget **Gatus** pour la supervision et les alertes.
+- Image de fond personnalisée.
+- Accès en HTTPS avec un nom de domaine, derrière **Caddy**.

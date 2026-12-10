@@ -1,0 +1,35 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Homepage - tableau de bord
+
+[Container]
+ContainerName=homepage
+Image={{ homepage_image }}
+AutoUpdate=registry
+
+# Réseau de l'hôte : accès direct aux services locaux pour les indicateurs d'état
+Network=host
+
+# L'utilisateur interne (UID 1000) correspond à {{ homepage_user }} sur l'hôte
+UserNS=keep-id:uid=1000,gid=1000
+Environment=PUID=1000
+Environment=PGID=1000
+
+Environment=HOSTNAME=0.0.0.0
+Environment=PORT={{ homepage_port }}
+Environment=HOMEPAGE_ALLOWED_HOSTS={{ homepage_allowed_hosts | join(',') }}
+Environment=TZ={{ homelab_timezone }}
+
+Volume={{ homepage_data_dir }}/config:/app/config
+# Socket API Podman (compatible Docker) : état et statistiques des conteneurs
+Volume=/run/user/{{ homepage_uid }}/podman/podman.sock:/var/run/docker.sock:ro
+# Disque de données, en lecture seule, pour l'indicateur d'occupation
+Volume={{ homelab_data_root }}:{{ homelab_data_root }}:ro
+
+[Service]
+Restart=always
+RestartSec=30
+TimeoutStartSec=900
+
+[Install]
+WantedBy=default.target

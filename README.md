@@ -73,7 +73,7 @@ flowchart LR
 | `podman` | Podman rootless, plages UID/GID, linger, dossier Quadlet, socket API, mise à jour automatique des images | ✅ |
 | `tailscale` | accès distant via VPN mesh WireGuard, pare-feu ouvert sur l'interface Tailscale | ✅ |
 | `syncthing` | synchronisation des vaults Obsidian (un dossier partagé par vault) — [documentation](docs/syncthing.md) | ✅ |
-| `homepage` | tableau de bord | 🔜 |
+| `homepage` | tableau de bord, configuration générée par Ansible — [documentation](docs/homepage.md) | ✅ |
 | `gatus` | supervision et alertes | 🔜 |
 | `n8n` | automatisation (Quadlet rootless, données dans `/srv/containers/n8n`, accès au seul vault pro) — [documentation](docs/n8n.md) | ✅ |
 | `sauvegarde` | restic vers disque externe, rétention | 🔜 |
@@ -85,6 +85,7 @@ flowchart LR
 |---|---|
 | n8n | [docs/n8n.md](docs/n8n.md) |
 | Syncthing | [docs/syncthing.md](docs/syncthing.md) |
+| Homepage | [docs/homepage.md](docs/homepage.md) |
 
 ## Utilisation
 
@@ -136,7 +137,8 @@ ansible-vault edit group_vars/all/vault.yml
     ├── tailscale/
     ├── podman/
     ├── n8n/
-    └── syncthing/
+    ├── syncthing/
+    └── homepage/
 ```
 
 ## Licence

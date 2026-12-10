@@ -1,0 +1,11 @@
+---
+- name: Redémarrer Homepage
+  ansible.builtin.systemd_service:
+    name: homepage.service
+    scope: user
+    state: restarted
+    daemon_reload: true
+  become: true
+  become_user: "{{ homepage_user }}"
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ homepage_uid }}"
