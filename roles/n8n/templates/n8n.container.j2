@@ -1,0 +1,32 @@
+# {{ ansible_managed }}
+[Unit]
+Description=n8n - automatisation
+
+[Container]
+ContainerName=n8n
+Image={{ n8n_image }}
+AutoUpdate=registry
+PublishPort={{ n8n_port }}:5678
+
+# L'utilisateur interne du conteneur (node, UID 1000) correspond à {{ n8n_user }} sur l'hôte :
+# les fichiers créés dans les volumes appartiennent à {{ n8n_user }}.
+UserNS=keep-id:uid=1000,gid=1000
+
+Volume={{ n8n_data_dir }}:/home/node/.n8n
+Volume={{ n8n_vault_dir }}:/vaults/pro
+
+Environment=TZ={{ homelab_timezone }}
+Environment=GENERIC_TIMEZONE={{ homelab_timezone }}
+Environment=WEBHOOK_URL={{ n8n_url }}/
+Environment=N8N_DIAGNOSTICS_ENABLED=false
+# Accès en HTTP tant que le reverse proxy HTTPS n'est pas en place
+Environment=N8N_SECURE_COOKIE=false
+
+[Service]
+Restart=always
+RestartSec=30
+# Le premier démarrage télécharge l'image
+TimeoutStartSec=900
+
+[Install]
+WantedBy=default.target

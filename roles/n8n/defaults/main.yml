@@ -1,0 +1,15 @@
+---
+n8n_user: "{{ homelab_admin_user }}"
+
+# Image officielle (mise à jour automatique via podman-auto-update)
+n8n_image: docker.io/n8nio/n8n:latest
+
+# Accès
+n8n_port: 5678
+n8n_url: "http://{{ homelab_hostname }}:{{ n8n_port }}"
+
+# Données persistantes (disque de données)
+n8n_data_dir: "{{ homelab_data_root }}/containers/n8n"
+
+# Vault Obsidian accessible par n8n (uniquement le vault pro)
+n8n_vault_dir: "{{ homelab_data_root }}/vaults/pro"

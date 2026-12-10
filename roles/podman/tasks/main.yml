@@ -56,6 +56,25 @@
     - .config/containers
     - .config/containers/systemd
 
+# --- Authentification Docker Hub (limite de téléchargement plus élevée) ---
+- name: Se connecter à Docker Hub
+  ansible.builtin.command:
+    cmd: >-
+      podman login
+      --authfile {{ podman_home }}/.config/containers/auth.json
+      --username {{ vault_dockerhub_user }}
+      --password-stdin docker.io
+    stdin: "{{ vault_dockerhub_token }}"
+  no_log: true
+  changed_when: false
+  become: true
+  become_user: "{{ podman_user }}"
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ podman_uid }}"
+  when:
+    - vault_dockerhub_user is defined
+    - vault_dockerhub_token is defined
+
 # --- Services utilisateur ---
 - name: Activer le socket API Podman et les mises à jour automatiques des images
   ansible.builtin.systemd_service:

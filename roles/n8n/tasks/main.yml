@@ -1,0 +1,94 @@
+---
+- name: Récupérer les informations de l'utilisateur
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ n8n_user }}"
+
+- name: Mémoriser l'UID et le dossier personnel
+  ansible.builtin.set_fact:
+    n8n_uid: "{{ ansible_facts['getent_passwd'][n8n_user][1] }}"
+    n8n_home: "{{ ansible_facts['getent_passwd'][n8n_user][4] }}"
+
+# --- Données ---
+- name: Créer les dossiers de données et du vault pro
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ n8n_user }}"
+    group: "{{ n8n_user }}"
+    mode: "0750"
+  loop:
+    - "{{ n8n_data_dir }}"
+    - "{{ n8n_vault_dir }}"
+
+# --- Image ---
+- name: Vérifier si l'image n8n est déjà présente
+  ansible.builtin.command: "podman image exists {{ n8n_image }}"
+  register: n8n_image_check
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  become: true
+  become_user: "{{ n8n_user }}"
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ n8n_uid }}"
+
+- name: Télécharger l'image n8n
+  ansible.builtin.command: "podman pull {{ n8n_image }}"
+  register: n8n_pull
+  until: n8n_pull.rc == 0
+  retries: 3
+  delay: 30
+  when: n8n_image_check.rc != 0
+  become: true
+  become_user: "{{ n8n_user }}"
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ n8n_uid }}"
+
+# --- Conteneur (Quadlet) ---
+- name: Déployer la définition Quadlet de n8n
+  ansible.builtin.template:
+    src: n8n.container.j2
+    dest: "{{ n8n_home }}/.config/containers/systemd/n8n.container"
+    owner: "{{ n8n_user }}"
+    group: "{{ n8n_user }}"
+    mode: "0644"
+  notify: Redémarrer n8n
+
+- name: Prendre en compte une définition nouvelle ou modifiée
+  ansible.builtin.meta: flush_handlers
+
+- name: S'assurer que n8n est démarré
+  ansible.builtin.systemd_service:
+    name: n8n.service
+    scope: user
+    state: started
+    daemon_reload: true
+  become: true
+  become_user: "{{ n8n_user }}"
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ n8n_uid }}"
+
+# --- Pare-feu ---
+- name: Autoriser l'accès à n8n depuis le réseau local
+  community.general.ufw:
+    rule: allow
+    port: "{{ n8n_port }}"
+    proto: tcp
+    from_ip: "{{ homelab_lan_subnet }}"
+    comment: n8n LAN
+
+# --- Vérification ---
+- name: Attendre que n8n réponde
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ n8n_port }}/healthz"
+    status_code: 200
+  register: n8n_health
+  until: n8n_health.status == 200
+  retries: 30
+  delay: 10
+  check_mode: false
+
+- name: Afficher l'adresse de n8n
+  ansible.builtin.debug:
+    msg: "n8n est en ligne : {{ n8n_url }}"
