@@ -14,21 +14,55 @@ Infrastructure as Code de mon homelab personnel : un mini-PC sous **Ubuntu Serve
 
 ## Architecture cible
 
+```mermaid
+flowchart LR
+    subgraph PC["Poste Linux (CachyOS)"]
+        ANS["Ansible<br/>dépôt homelab-project"]
+        OBS["Obsidian + Syncthing"]
+    end
+    TEL["Téléphone<br/>Obsidian + Syncthing"]
+
+    subgraph SRV["homelab-project · Ubuntu Server 26.04 LTS"]
+        subgraph POD["Podman rootless + Quadlet"]
+            HP["Homepage<br/>tableau de bord"]
+            GA["Gatus<br/>supervision, alertes"]
+            N8N["n8n<br/>automatisation, veille"]
+            ST["Syncthing<br/>synchro des vaults"]
+            CA["Caddy<br/>HTTPS (à venir)"]
+        end
+        DATA[("/srv<br/>vaults · containers · backups")]
+    end
+
+    USB[("Disque USB externe")]
+
+    ANS -- "SSH" --> SRV
+    PC -.->|Tailscale| SRV
+    TEL -.->|Tailscale| SRV
+    POD --> DATA
+    DATA -- "restic" --> USB
 ```
-                    ┌──────────────── homelab-project ────────────────┐
-  Poste Linux ──SSH─┤  Ubuntu Server 26.04 LTS                        │
-  (Ansible)         │                                                 │
-                    │  Podman rootless + Quadlets (systemd)           │
-  Téléphone  ──┐    │   ├─ Homepage      tableau de bord              │
-               │    │   ├─ Gatus         supervision + alertes        │
-  Tailscale ───┴────┤   ├─ n8n           automatisation / veille      │
-  (VPN mesh)        │   ├─ Syncthing     synchronisation des notes    │
-                    │   └─ Caddy         reverse proxy HTTPS (à venir)│
-                    │                                                 │
-                    │  /srv  ── vaults / containers / backups         │
-                    │        └─ restic ──► disque USB externe         │
-                    └─────────────────────────────────────────────────┘
-```
+
+## Principe
+
+1. **Tout est décrit dans ce dépôt** : chaque brique du serveur correspond à un rôle Ansible, exécuté depuis le poste de contrôle via SSH.
+2. **Les services tournent en conteneurs Podman rootless**, déclarés avec des fichiers Quadlet et gérés par systemd : ils démarrent avec la machine et redémarrent seuls en cas d'arrêt.
+3. **Deux disques, deux usages** : le système et les images sur le NVMe de 512 Go (reconstructibles), les données sur le NVMe de 1 To monté sur `/srv` (à sauvegarder).
+4. **Aucun port exposé sur Internet** : l'accès à distance passe par Tailscale, le pare-feu n'ouvre les services qu'au réseau local.
+5. **Les secrets sont chiffrés** avec ansible-vault : le dépôt peut rester public.
+
+## Outils utilisés
+
+| Outil | Rôle |
+|---|---|
+| **Ubuntu Server 26.04 LTS** | système d'exploitation, support long terme |
+| **Ansible** | configuration du serveur en *Infrastructure as Code* |
+| **ansible-vault** | chiffrement des secrets dans le dépôt |
+| **Podman + Quadlet** | conteneurs rootless pilotés par systemd |
+| **Tailscale** | accès distant via un VPN maillé WireGuard |
+| **UFW** | pare-feu de l'hôte |
+| **unattended-upgrades** | mises à jour de sécurité automatiques |
+| **restic** *(à venir)* | sauvegardes chiffrées et dédupliquées |
+| **Caddy** *(à venir)* | reverse proxy et certificats HTTPS |
 
 ## Rôles
 

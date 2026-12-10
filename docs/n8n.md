@@ -14,17 +14,55 @@ Plateforme d'automatisation auto-hébergée (édition Community), utilisée nota
 | Vault monté | `/srv/vaults/pro` → `/vaults/pro` dans le conteneur |
 | Mise à jour | automatique, via `podman-auto-update.timer` |
 
-## Architecture
+## Principe
 
-```
-systemd (utilisateur ninetol, lingering actif)
- └─ n8n.service            ← généré depuis ~/.config/containers/systemd/n8n.container
-     └─ conteneur n8n (rootless)
-         ├─ /home/node/.n8n  ←→  /srv/containers/n8n   base SQLite, clé de chiffrement, réglages
-         └─ /vaults/pro      ←→  /srv/vaults/pro       notes produites par les workflows
+```mermaid
+flowchart LR
+    subgraph PC["Poste de contrôle"]
+        ANS["Ansible<br/>roles/podman + roles/n8n"]
+    end
+
+    subgraph SRV["Serveur homelab-project"]
+        QUA["Quadlet<br/>n8n.container"]
+        SYS["n8n.service<br/>systemd utilisateur"]
+        CTR["Conteneur n8n<br/>Podman rootless"]
+        AUP["podman-auto-update.timer"]
+        DAT[("/srv/containers/n8n<br/>base, clé, réglages")]
+        VLT[("/srv/vaults/pro<br/>notes produites")]
+    end
+
+    HUB["Docker Hub<br/>n8nio/n8n"]
+    NAV["Navigateur<br/>LAN ou Tailscale"]
+
+    ANS -- "SSH : dépose la définition,<br/>télécharge l'image" --> QUA
+    QUA -- "génère" --> SYS
+    SYS -- "lance et surveille" --> CTR
+    HUB -- "image" --> CTR
+    AUP -- "nouvelle image ?<br/>redémarrage" --> CTR
+    CTR <--> DAT
+    CTR <--> VLT
+    NAV -- "port 5678" --> CTR
 ```
 
-Le service démarre avec la machine, sans session ouverte, grâce au *lingering* activé par le rôle `podman`.
+1. **Ansible** se connecte au serveur en SSH, s'authentifie auprès de Docker Hub, télécharge l'image et dépose le fichier **Quadlet** `n8n.container` dans `~/.config/containers/systemd/`.
+2. **systemd** (session utilisateur de `ninetol`) transforme ce fichier en service `n8n.service`.
+3. Le service lance le **conteneur rootless** et le relance en cas d'arrêt. Grâce au *lingering*, il démarre avec la machine, sans session ouverte.
+4. Le conteneur lit et écrit uniquement dans ses deux volumes : **ses données** (`/srv/containers/n8n`) et **le vault pro** (`/srv/vaults/pro`).
+5. Chaque jour, **`podman-auto-update`** vérifie si une nouvelle image est publiée et redémarre le conteneur si besoin.
+6. L'interface est accessible depuis un **navigateur**, sur le réseau local ou via Tailscale.
+
+## Outils utilisés
+
+| Outil | Rôle dans ce service |
+|---|---|
+| **n8n** (édition Community) | moteur d'automatisation et interface web d'édition des workflows |
+| **Podman** (rootless) | exécution du conteneur sans privilège root |
+| **Quadlet** | définition déclarative du conteneur, convertie en unité systemd |
+| **systemd** (utilisateur) | démarrage, redémarrage et journalisation du service |
+| **podman-auto-update** | mise à jour automatique de l'image |
+| **Docker Hub** | registre d'où provient l'image officielle |
+| **UFW** | ouverture du port 5678 au seul réseau local |
+| **Ansible** | déploiement reproductible de l'ensemble |
 
 ## Choix techniques
 
