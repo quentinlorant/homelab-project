@@ -1,0 +1,91 @@
+---
+# --- Installation ---
+- name: Installer Podman et ses dépendances rootless
+  ansible.builtin.apt:
+    name: "{{ podman_packages }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Récupérer les informations de l'utilisateur des conteneurs
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ podman_user }}"
+
+- name: Mémoriser l'UID et le dossier personnel
+  ansible.builtin.set_fact:
+    podman_uid: "{{ ansible_facts['getent_passwd'][podman_user][1] }}"
+    podman_home: "{{ ansible_facts['getent_passwd'][podman_user][4] }}"
+
+# --- UID/GID subordonnés (nécessaires au mode rootless) ---
+- name: Vérifier les plages subordonnées existantes
+  ansible.builtin.command: "grep -c '^{{ podman_user }}:' {{ item }}"
+  loop:
+    - /etc/subuid
+    - /etc/subgid
+  register: podman_subid_check
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Attribuer une plage subordonnée si elle est absente
+  ansible.builtin.lineinfile:
+    path: "{{ item.item }}"
+    line: "{{ podman_user }}:{{ podman_subid_start }}:{{ podman_subid_count }}"
+  loop: "{{ podman_subid_check.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: item.rc != 0
+
+# --- Démarrage des conteneurs sans session ouverte ---
+- name: Activer le lingering (services utilisateur actifs dès le démarrage)
+  ansible.builtin.command: "loginctl enable-linger {{ podman_user }}"
+  args:
+    creates: "/var/lib/systemd/linger/{{ podman_user }}"
+
+# --- Dossiers Quadlet ---
+- name: Créer le dossier des définitions Quadlet
+  ansible.builtin.file:
+    path: "{{ podman_home }}/{{ item }}"
+    state: directory
+    owner: "{{ podman_user }}"
+    group: "{{ podman_user }}"
+    mode: "0755"
+  loop:
+    - .config
+    - .config/containers
+    - .config/containers/systemd
+
+# --- Services utilisateur ---
+- name: Activer le socket API Podman et les mises à jour automatiques des images
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    scope: user
+    enabled: true
+    state: started
+    daemon_reload: true
+  loop:
+    - podman.socket
+    - podman-auto-update.timer
+  become: true
+  become_user: "{{ podman_user }}"
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ podman_uid }}"
+
+# --- Vérification ---
+- name: Interroger Podman en tant qu'utilisateur
+  ansible.builtin.command: podman info --format "{{ '{{' }}.Host.Security.Rootless{{ '}}' }} {{ '{{' }}.Store.GraphRoot{{ '}}' }} {{ '{{' }}.Version.Version{{ '}}' }}"
+  register: podman_info
+  changed_when: false
+  check_mode: false
+  become: true
+  become_user: "{{ podman_user }}"
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ podman_uid }}"
+
+- name: Afficher l'état de Podman
+  ansible.builtin.debug:
+    msg: >-
+      Rootless : {{ podman_info.stdout.split()[0] }}
+      | Stockage des images : {{ podman_info.stdout.split()[1] }}
+      | Version : {{ podman_info.stdout.split()[2] }}

@@ -36,7 +36,7 @@ Infrastructure as Code de mon homelab personnel : un mini-PC sous **Ubuntu Serve
 |---|---|---|
 | `base` | hostname, fuseau horaire, mises à jour, paquets, arborescence `/srv` | ✅ |
 | `securite` | SSH durci (clé uniquement), pare-feu UFW, mises à jour de sécurité automatiques | ✅ |
-| `podman` | Podman rootless, linger, socket API | 🔜 |
+| `podman` | Podman rootless, plages UID/GID, linger, dossier Quadlet, socket API, mise à jour automatique des images | ✅ |
 | `tailscale` | accès distant via VPN mesh WireGuard, pare-feu ouvert sur l'interface Tailscale | ✅ |
 | `syncthing` | synchronisation des vaults Obsidian | 🔜 |
 | `homepage` | tableau de bord | 🔜 |
@@ -91,7 +91,8 @@ ansible-vault edit group_vars/all/vault.yml
 └── roles/
     ├── base/
     ├── securite/
-    └── tailscale/
+    ├── tailscale/
+    └── podman/
 ```
 
 ## Licence

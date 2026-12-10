@@ -10,3 +10,5 @@
       tags: [securite]
     - role: tailscale
       tags: [tailscale]
+    - role: podman
+      tags: [podman]

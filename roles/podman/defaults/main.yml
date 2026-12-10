@@ -1,0 +1,12 @@
+---
+# Utilisateur qui fait tourner les conteneurs (mode rootless)
+podman_user: "{{ homelab_admin_user }}"
+
+# Plage d'UID/GID subordonnés attribuée à l'utilisateur (conteneurs rootless)
+podman_subid_start: 100000
+podman_subid_count: 65536
+
+podman_packages:
+  - podman
+  - uidmap
+  - passt
