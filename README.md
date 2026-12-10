@@ -41,9 +41,15 @@ Infrastructure as Code de mon homelab personnel : un mini-PC sous **Ubuntu Serve
 | `syncthing` | synchronisation des vaults Obsidian | 🔜 |
 | `homepage` | tableau de bord | 🔜 |
 | `gatus` | supervision et alertes | 🔜 |
-| `n8n` | automatisation (Quadlet rootless, données dans `/srv/containers/n8n`, accès au seul vault pro) | ✅ |
+| `n8n` | automatisation (Quadlet rootless, données dans `/srv/containers/n8n`, accès au seul vault pro) — [documentation](docs/n8n.md) | ✅ |
 | `sauvegarde` | restic vers disque externe, rétention | 🔜 |
 | `caddy` | reverse proxy + certificats Let's Encrypt (challenge DNS) | 🔜 |
+
+## Documentation des services
+
+| Service | Fiche |
+|---|---|
+| n8n | [docs/n8n.md](docs/n8n.md) |
 
 ## Utilisation
 
@@ -84,6 +90,7 @@ ansible-vault edit group_vars/all/vault.yml
 ├── ansible.cfg
 ├── site.yml                 # playbook principal
 ├── requirements.yml         # collections Ansible
+├── docs/                    # fiches d'exploitation par service
 ├── inventory/hosts.yml      # inventaire
 ├── group_vars/all/
 │   ├── vars.yml             # variables globales
