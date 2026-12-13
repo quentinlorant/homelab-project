@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# {{ ansible_managed }}
+# Lance restic avec la configuration du homelab.
+# Exemples : sudo restic-homelab snapshots | sudo restic-homelab stats
+set -euo pipefail
+set -a
+# shellcheck source=/dev/null
+source /etc/restic/homelab.env
+set +a
+exec restic "$@"

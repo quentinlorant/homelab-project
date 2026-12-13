@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# {{ ansible_managed }}
+# Sauvegarde restic du homelab vers le disque externe.
+# Variables secrètes fournies par /etc/restic/homelab.env (service systemd).
+set -Eeuo pipefail
+
+POINT_MONTAGE="{{ sauvegarde_point_montage }}"
+DUMPS="{{ sauvegarde_dossier_dumps }}"
+HOTE="$(hostname)"
+
+notifier() {
+  # priorité, titre, message, tags
+  curl -fsS -m 15 \
+    -H "Title: $2" -H "Priority: $1" -H "Tags: $4" \
+    -d "$3" "${NTFY_URL}/${NTFY_TOPIC}" >/dev/null || true
+}
+
+echec() {
+  trap - ERR
+  echo "ERREUR : $1" >&2
+  notifier 5 "Sauvegarde en échec sur ${HOTE}" "$1" "warning,floppy_disk"
+  exit 1
+}
+
+trap 'echec "Erreur inattendue (ligne ${LINENO}). Voir : journalctl -u homelab-backup"' ERR
+
+# --- 1. Disque externe ---
+if ! mountpoint -q "${POINT_MONTAGE}"; then
+  mount "${POINT_MONTAGE}" 2>/dev/null || echec "Disque de sauvegarde absent ou illisible (${POINT_MONTAGE})."
+fi
+
+# --- 2. Dépôt restic (créé au premier passage) ---
+mkdir -p "${RESTIC_REPOSITORY}"
+if ! restic cat config >/dev/null 2>&1; then
+  echo "Initialisation du dépôt ${RESTIC_REPOSITORY}"
+  restic init
+fi
+
+# --- 3. Copies cohérentes des bases SQLite ---
+mkdir -p "${DUMPS}"
+{% for base in sauvegarde_sqlite %}
+if [[ -f "{{ base.source }}" ]]; then
+  sqlite3 "{{ base.source }}" ".backup '${DUMPS}/{{ base.nom }}'"
+else
+  echo "Base absente, ignorée : {{ base.source }}"
+fi
+{% endfor %}
+
+# --- 4. Sauvegarde ---
+restic backup \
+  --tag homelab \
+  --exclude-caches \
+{% for exclusion in sauvegarde_exclusions %}
+  --exclude "{{ exclusion }}" \
+{% endfor %}
+{% for source in sauvegarde_sources %}
+  "{{ source }}"{{ ' \\' if not loop.last }}
+{% endfor %}
+
+# --- 5. Rétention ---
+restic forget \
+  --tag homelab \
+  --keep-daily {{ sauvegarde_garder_quotidiennes }} \
+  --keep-weekly {{ sauvegarde_garder_hebdomadaires }} \
+  --keep-monthly {{ sauvegarde_garder_mensuelles }} \
+  --prune
+
+# --- 6. Vérification d'intégrité, le dimanche ---
+if [[ "$(date +%u)" == "7" ]]; then
+  restic check
+fi
+
+LIBRE="$(df -h --output=avail "${POINT_MONTAGE}" | tail -n 1 | tr -d ' ')"
+INSTANTANES="$(restic snapshots --tag homelab --json | python3 -c 'import json,sys; print(len(json.load(sys.stdin)))')"
+echo "Sauvegarde terminée : ${INSTANTANES} instantanés, ${LIBRE} libres sur le disque."
+
+{% if sauvegarde_notifier_succes %}
+notifier 2 "Sauvegarde réussie sur ${HOTE}" "${INSTANTANES} instantanés, ${LIBRE} libres." "white_check_mark,floppy_disk"
+{% endif %}

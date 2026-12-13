@@ -1,0 +1,33 @@
+---
+# Passer à true une fois le disque externe formaté et branché (voir docs/sauvegarde.md)
+sauvegarde_actif: false
+
+# Disque externe, identifié par son étiquette (mkfs.ext4 -L homelab-backup)
+sauvegarde_disque_label: homelab-backup
+sauvegarde_point_montage: /mnt/backup
+sauvegarde_depot: "{{ sauvegarde_point_montage }}/restic"
+
+# Données sauvegardées
+sauvegarde_sources:
+  - "{{ homelab_data_root }}"
+sauvegarde_exclusions:
+  - "{{ homelab_data_root }}/containers/graphe/www/data"   # recalculé toutes les 15 min
+  - "{{ homelab_data_root }}/backups/restauration"           # zone de restauration
+
+# Copies cohérentes des bases SQLite, faites juste avant la sauvegarde
+sauvegarde_dossier_dumps: "{{ homelab_data_root }}/backups/dumps"
+sauvegarde_sqlite:
+  - nom: n8n.sqlite
+    source: "{{ homelab_data_root }}/containers/n8n/database.sqlite"
+  - nom: gatus.sqlite
+    source: "{{ homelab_data_root }}/containers/gatus/data/data.db"
+
+# Planification et rétention
+sauvegarde_horaire: "*-*-* 03:30:00"
+sauvegarde_garder_quotidiennes: 7
+sauvegarde_garder_hebdomadaires: 4
+sauvegarde_garder_mensuelles: 12
+
+# Notifications ntfy (le sujet est celui de Gatus : vault_ntfy_topic)
+sauvegarde_ntfy_url: https://ntfy.sh
+sauvegarde_notifier_succes: false

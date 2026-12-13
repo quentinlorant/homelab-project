@@ -20,5 +20,7 @@
       tags: [graphe]
     - role: gatus
       tags: [gatus]
+    - role: sauvegarde
+      tags: [sauvegarde]
     - role: homepage
       tags: [homepage]

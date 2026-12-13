@@ -62,7 +62,7 @@ flowchart LR
 | **Tailscale** | accès distant via un VPN maillé WireGuard |
 | **UFW** | pare-feu de l'hôte |
 | **unattended-upgrades** | mises à jour de sécurité automatiques |
-| **restic** *(à venir)* | sauvegardes chiffrées et dédupliquées |
+| **restic** | sauvegardes chiffrées et dédupliquées |
 | **Caddy** *(à venir)* | reverse proxy et certificats HTTPS |
 
 ## Rôles
@@ -78,7 +78,7 @@ flowchart LR
 | `gatus` | supervision et alertes ntfy, configuration déclarative — [documentation](docs/gatus.md) | ✅ |
 | `n8n` | automatisation (Quadlet rootless, données dans `/srv/containers/n8n`, accès au seul vault pro) — [documentation](docs/n8n.md) | ✅ |
 | `graphe` | graphe 3D des vaults (titres et liens uniquement), régénéré toutes les 15 min — [documentation](docs/graphe.md) | ✅ |
-| `sauvegarde` | restic vers disque externe, rétention | 🔜 |
+| `sauvegarde` | restic vers disque externe, rétention, alertes ntfy — [documentation](docs/sauvegarde.md) | 🟡 prêt, en attente du disque |
 | `caddy` | reverse proxy + certificats Let's Encrypt (challenge DNS) | 🔜 |
 
 ## Documentation des services
@@ -90,6 +90,7 @@ flowchart LR
 | Homepage | [docs/homepage.md](docs/homepage.md) |
 | Graphe des vaults | [docs/graphe.md](docs/graphe.md) |
 | Gatus | [docs/gatus.md](docs/gatus.md) |
+| Sauvegarde | [docs/sauvegarde.md](docs/sauvegarde.md) |
 
 ## Utilisation
 
@@ -144,6 +145,7 @@ ansible-vault edit group_vars/all/vault.yml
     ├── syncthing/
     ├── graphe/
     ├── gatus/
+    ├── sauvegarde/
     └── homepage/
 ```
 

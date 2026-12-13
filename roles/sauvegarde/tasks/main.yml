@@ -1,0 +1,105 @@
+---
+- name: Vérifier que les secrets de sauvegarde sont définis
+  ansible.builtin.assert:
+    that:
+      - vault_restic_password is defined
+      - vault_restic_password | length >= 20
+      - vault_ntfy_topic is defined
+    fail_msg: "vault_restic_password (20 caractères minimum) et vault_ntfy_topic doivent être définis dans group_vars/all/vault.yml."
+    quiet: true
+
+# --- Outils ---
+- name: Installer restic, sqlite3 et curl
+  ansible.builtin.apt:
+    name: [restic, sqlite3, curl]
+    state: present
+
+# --- Secrets et configuration (lisibles par root uniquement) ---
+- name: Créer les dossiers de configuration et de cache
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+  loop:
+    - /etc/restic
+    - /var/cache/restic
+    - "{{ sauvegarde_dossier_dumps }}"
+
+- name: Déployer le mot de passe du dépôt
+  ansible.builtin.copy:
+    content: "{{ vault_restic_password }}"
+    dest: /etc/restic/password
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
+- name: Déployer l'environnement de sauvegarde
+  ansible.builtin.template:
+    src: homelab.env.j2
+    dest: /etc/restic/homelab.env
+    owner: root
+    group: root
+    mode: "0600"
+  diff: false
+
+# --- Scripts ---
+- name: Installer les scripts de sauvegarde
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "/usr/local/bin/{{ item.dest }}"
+    owner: root
+    group: root
+    mode: "0750"
+  loop:
+    - { src: homelab-backup.sh.j2, dest: homelab-backup }
+    - { src: restic-homelab.j2, dest: restic-homelab }
+
+# --- Disque externe ---
+- name: Créer le point de montage
+  ansible.builtin.file:
+    path: "{{ sauvegarde_point_montage }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+# nofail : le démarrage du serveur n'est jamais bloqué par l'absence du disque
+- name: Déclarer le disque externe dans fstab
+  ansible.posix.mount:
+    path: "{{ sauvegarde_point_montage }}"
+    src: "LABEL={{ sauvegarde_disque_label }}"
+    fstype: ext4
+    opts: defaults,noatime,nofail,x-systemd.device-timeout=10s
+    state: "{{ 'mounted' if sauvegarde_actif else 'present' }}"
+
+# --- Planification ---
+- name: Déployer le service et le minuteur de sauvegarde
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - homelab-backup.service
+    - homelab-backup.timer
+  notify: Recharger systemd
+
+- name: Prendre en compte les unités nouvelles ou modifiées
+  ansible.builtin.meta: flush_handlers
+
+- name: Activer ou désactiver le minuteur selon sauvegarde_actif
+  ansible.builtin.systemd_service:
+    name: homelab-backup.timer
+    enabled: "{{ sauvegarde_actif }}"
+    state: "{{ 'started' if sauvegarde_actif else 'stopped' }}"
+
+- name: Indiquer l'état de la sauvegarde
+  ansible.builtin.debug:
+    msg: >-
+      {{ 'Sauvegarde ACTIVE : chaque nuit à ' ~ sauvegarde_horaire ~ ' vers ' ~ sauvegarde_depot
+         if sauvegarde_actif else
+         'Sauvegarde PRÊTE mais INACTIVE : formater le disque puis passer sauvegarde_actif à true (docs/sauvegarde.md).' }}
