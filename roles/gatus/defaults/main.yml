@@ -1,0 +1,56 @@
+---
+gatus_user: "{{ homelab_admin_user }}"
+
+gatus_image: ghcr.io/twin/gatus:latest
+gatus_port: 8080
+gatus_data_dir: "{{ homelab_data_root }}/containers/gatus"
+
+# Alertes ntfy : le sujet est un secret (vault_ntfy_topic dans ansible-vault)
+gatus_ntfy_url: https://ntfy.sh
+gatus_ntfy_priority: 4
+gatus_failure_threshold: 3
+gatus_success_threshold: 2
+
+# Points de contrôle
+gatus_endpoints:
+  - name: n8n
+    group: Services
+    url: http://127.0.0.1:5678/healthz
+    conditions:
+      - "[STATUS] == 200"
+      - "[RESPONSE_TIME] < 2000"
+
+  - name: Syncthing
+    group: Services
+    url: http://127.0.0.1:8384/rest/noauth/health
+    conditions:
+      - "[STATUS] == 200"
+      - "[BODY].status == OK"
+
+  - name: Homepage
+    group: Services
+    url: http://127.0.0.1:3000/
+    conditions:
+      - "[STATUS] == 200"
+
+  - name: Graphe des vaults
+    group: Services
+    url: http://127.0.0.1:8090/data/index.json
+    conditions:
+      - "[STATUS] == 200"
+
+  - name: Box Internet
+    group: Réseau
+    url: "tcp://{{ ansible_facts['default_ipv4']['gateway'] }}:80"
+    conditions:
+      - "[CONNECTED] == true"
+
+  - name: Accès Internet (DNS)
+    group: Réseau
+    url: 1.1.1.1
+    interval: 5m
+    dns:
+      query_name: example.org
+      query_type: A
+    conditions:
+      - "[DNS_RCODE] == NOERROR"

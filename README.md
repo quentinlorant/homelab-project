@@ -28,6 +28,7 @@ flowchart LR
             GA["Gatus<br/>supervision, alertes"]
             N8N["n8n<br/>automatisation, veille"]
             ST["Syncthing<br/>synchro des vaults"]
+            GR["Graphe 3D<br/>notes et liens"]
             CA["Caddy<br/>HTTPS (à venir)"]
         end
         DATA[("/srv<br/>vaults · containers · backups")]
@@ -74,8 +75,9 @@ flowchart LR
 | `tailscale` | accès distant via VPN mesh WireGuard, pare-feu ouvert sur l'interface Tailscale | ✅ |
 | `syncthing` | synchronisation des vaults Obsidian (un dossier partagé par vault) — [documentation](docs/syncthing.md) | ✅ |
 | `homepage` | tableau de bord, configuration générée par Ansible — [documentation](docs/homepage.md) | ✅ |
-| `gatus` | supervision et alertes | 🔜 |
+| `gatus` | supervision et alertes ntfy, configuration déclarative — [documentation](docs/gatus.md) | ✅ |
 | `n8n` | automatisation (Quadlet rootless, données dans `/srv/containers/n8n`, accès au seul vault pro) — [documentation](docs/n8n.md) | ✅ |
+| `graphe` | graphe 3D des vaults (titres et liens uniquement), régénéré toutes les 15 min — [documentation](docs/graphe.md) | ✅ |
 | `sauvegarde` | restic vers disque externe, rétention | 🔜 |
 | `caddy` | reverse proxy + certificats Let's Encrypt (challenge DNS) | 🔜 |
 
@@ -86,6 +88,8 @@ flowchart LR
 | n8n | [docs/n8n.md](docs/n8n.md) |
 | Syncthing | [docs/syncthing.md](docs/syncthing.md) |
 | Homepage | [docs/homepage.md](docs/homepage.md) |
+| Graphe des vaults | [docs/graphe.md](docs/graphe.md) |
+| Gatus | [docs/gatus.md](docs/gatus.md) |
 
 ## Utilisation
 
@@ -138,6 +142,8 @@ ansible-vault edit group_vars/all/vault.yml
     ├── podman/
     ├── n8n/
     ├── syncthing/
+    ├── graphe/
+    ├── gatus/
     └── homepage/
 ```
 

@@ -16,5 +16,9 @@
       tags: [n8n]
     - role: syncthing
       tags: [syncthing]
+    - role: graphe
+      tags: [graphe]
+    - role: gatus
+      tags: [gatus]
     - role: homepage
       tags: [homepage]

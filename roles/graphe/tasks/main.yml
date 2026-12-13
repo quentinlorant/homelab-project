@@ -1,0 +1,151 @@
+---
+- name: Récupérer les informations de l'utilisateur
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ graphe_user }}"
+
+- name: Mémoriser l'UID et le dossier personnel
+  ansible.builtin.set_fact:
+    graphe_uid: "{{ ansible_facts['getent_passwd'][graphe_user][1] }}"
+    graphe_home: "{{ ansible_facts['getent_passwd'][graphe_user][4] }}"
+
+# --- Dossiers ---
+# Lisibles par tous : le serveur web du conteneur tourne avec un utilisateur non projeté sur l'hôte
+- name: Créer les dossiers du graphe
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ graphe_user }}"
+    group: "{{ graphe_user }}"
+    mode: "0755"
+  loop:
+    - "{{ graphe_data_dir }}"
+    - "{{ graphe_www_dir }}"
+    - "{{ graphe_www_dir }}/data"
+    - "{{ graphe_home }}/.local"
+    - "{{ graphe_home }}/.local/lib"
+    - "{{ graphe_home }}/.local/lib/vault-graph"
+    - "{{ graphe_home }}/.config/systemd"
+    - "{{ graphe_home }}/.config/systemd/user"
+
+# --- Générateur ---
+- name: Installer le script de génération du graphe
+  ansible.builtin.copy:
+    src: vault_graph.py
+    dest: "{{ graphe_home }}/.local/lib/vault-graph/vault_graph.py"
+    owner: "{{ graphe_user }}"
+    group: "{{ graphe_user }}"
+    mode: "0755"
+
+- name: Installer la page du graphe
+  ansible.builtin.copy:
+    src: index.html
+    dest: "{{ graphe_www_dir }}/index.html"
+    owner: "{{ graphe_user }}"
+    group: "{{ graphe_user }}"
+    mode: "0644"
+
+- name: Déployer le service et le minuteur de génération
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ graphe_home }}/.config/systemd/user/{{ item }}"
+    owner: "{{ graphe_user }}"
+    group: "{{ graphe_user }}"
+    mode: "0644"
+  loop:
+    - vault-graph.service
+    - vault-graph.timer
+
+- name: Activer le minuteur de génération
+  ansible.builtin.systemd_service:
+    name: vault-graph.timer
+    scope: user
+    enabled: true
+    state: started
+    daemon_reload: true
+  become: true
+  become_user: "{{ graphe_user }}"
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ graphe_uid }}"
+
+- name: Générer le graphe immédiatement
+  ansible.builtin.command: systemctl --user start vault-graph.service
+  changed_when: false
+  become: true
+  become_user: "{{ graphe_user }}"
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ graphe_uid }}"
+
+# --- Image ---
+- name: Vérifier si l'image du serveur web est déjà présente
+  ansible.builtin.command: "podman image exists {{ graphe_image }}"
+  register: graphe_image_check
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  become: true
+  become_user: "{{ graphe_user }}"
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ graphe_uid }}"
+
+- name: Télécharger l'image du serveur web
+  ansible.builtin.command: "podman pull {{ graphe_image }}"
+  register: graphe_pull
+  until: graphe_pull.rc == 0
+  retries: 3
+  delay: 30
+  when: graphe_image_check.rc != 0
+  become: true
+  become_user: "{{ graphe_user }}"
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ graphe_uid }}"
+
+# --- Conteneur (Quadlet) ---
+- name: Déployer la définition Quadlet du serveur web
+  ansible.builtin.template:
+    src: graphe.container.j2
+    dest: "{{ graphe_home }}/.config/containers/systemd/graphe.container"
+    owner: "{{ graphe_user }}"
+    group: "{{ graphe_user }}"
+    mode: "0644"
+  notify: Redémarrer le serveur du graphe
+
+- name: Prendre en compte une définition nouvelle ou modifiée
+  ansible.builtin.meta: flush_handlers
+
+- name: S'assurer que le serveur web est démarré
+  ansible.builtin.systemd_service:
+    name: graphe.service
+    scope: user
+    state: started
+    daemon_reload: true
+  become: true
+  become_user: "{{ graphe_user }}"
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ graphe_uid }}"
+
+# --- Pare-feu ---
+- name: Autoriser l'accès au graphe depuis le réseau local
+  community.general.ufw:
+    rule: allow
+    port: "{{ graphe_port }}"
+    proto: tcp
+    from_ip: "{{ homelab_lan_subnet }}"
+    comment: Graphe des vaults LAN
+
+# --- Vérification ---
+- name: Attendre que les données du graphe soient servies
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ graphe_port }}/data/index.json"
+    return_content: true
+  register: graphe_index
+  until: graphe_index.status == 200
+  retries: 30
+  delay: 10
+  check_mode: false
+
+- name: Afficher le résumé des graphes
+  ansible.builtin.debug:
+    msg: >-
+      Graphe en ligne : http://{{ homelab_hostname }}:{{ graphe_port }}
+      | {% for v in graphe_index.json.vaults %}{{ v.label }} : {{ v.notes }} notes, {{ v.links }} liens{{ ' | ' if not loop.last }}{% endfor %}

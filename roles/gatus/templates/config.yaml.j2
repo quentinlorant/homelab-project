@@ -1,0 +1,42 @@
+# {{ ansible_managed }}
+storage:
+  type: sqlite
+  path: /data/data.db
+
+web:
+  port: {{ gatus_port }}
+
+ui:
+  title: Supervision | {{ homelab_hostname }}
+  header: Supervision du homelab
+
+alerting:
+  ntfy:
+    url: {{ gatus_ntfy_url | to_json }}
+    topic: {{ vault_ntfy_topic | to_json }}
+    priority: {{ gatus_ntfy_priority }}
+    default-alert:
+      enabled: true
+      failure-threshold: {{ gatus_failure_threshold }}
+      success-threshold: {{ gatus_success_threshold }}
+      send-on-resolved: true
+      description: Service injoignable sur {{ homelab_hostname }}
+
+endpoints:
+{% for endpoint in gatus_endpoints %}
+  - name: {{ endpoint.name | to_json }}
+    group: {{ endpoint.group | to_json }}
+    url: {{ endpoint.url | to_json }}
+    interval: {{ endpoint.interval | default('1m') }}
+{% if endpoint.dns is defined %}
+    dns:
+      query-name: {{ endpoint.dns.query_name | to_json }}
+      query-type: {{ endpoint.dns.query_type | default('A') }}
+{% endif %}
+    conditions:
+{% for condition in endpoint.conditions %}
+      - {{ condition | to_json }}
+{% endfor %}
+    alerts:
+      - type: ntfy
+{% endfor %}

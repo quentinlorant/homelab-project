@@ -1,0 +1,114 @@
+---
+- name: Vérifier que le sujet ntfy est défini
+  ansible.builtin.assert:
+    that:
+      - vault_ntfy_topic is defined
+      - vault_ntfy_topic | length >= 12
+    fail_msg: "vault_ntfy_topic manquant ou trop court : le renseigner dans group_vars/all/vault.yml (ansible-vault)."
+    quiet: true
+
+- name: Récupérer les informations de l'utilisateur
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ gatus_user }}"
+
+- name: Mémoriser l'UID et le dossier personnel
+  ansible.builtin.set_fact:
+    gatus_uid: "{{ ansible_facts['getent_passwd'][gatus_user][1] }}"
+    gatus_home: "{{ ansible_facts['getent_passwd'][gatus_user][4] }}"
+
+# --- Configuration ---
+- name: Créer les dossiers de Gatus
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ gatus_user }}"
+    group: "{{ gatus_user }}"
+    mode: "0750"
+  loop:
+    - "{{ gatus_data_dir }}"
+    - "{{ gatus_data_dir }}/config"
+    - "{{ gatus_data_dir }}/data"
+
+# Le fichier contient le sujet ntfy : pas d'affichage du diff
+- name: Déployer la configuration de Gatus
+  ansible.builtin.template:
+    src: config.yaml.j2
+    dest: "{{ gatus_data_dir }}/config/config.yaml"
+    owner: "{{ gatus_user }}"
+    group: "{{ gatus_user }}"
+    mode: "0600"
+  diff: false
+  notify: Redémarrer Gatus
+
+# --- Image ---
+- name: Vérifier si l'image Gatus est déjà présente
+  ansible.builtin.command: "podman image exists {{ gatus_image }}"
+  register: gatus_image_check
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  become: true
+  become_user: "{{ gatus_user }}"
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ gatus_uid }}"
+
+- name: Télécharger l'image Gatus
+  ansible.builtin.command: "podman pull {{ gatus_image }}"
+  register: gatus_pull
+  until: gatus_pull.rc == 0
+  retries: 3
+  delay: 30
+  when: gatus_image_check.rc != 0
+  become: true
+  become_user: "{{ gatus_user }}"
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ gatus_uid }}"
+
+# --- Conteneur (Quadlet) ---
+- name: Déployer la définition Quadlet de Gatus
+  ansible.builtin.template:
+    src: gatus.container.j2
+    dest: "{{ gatus_home }}/.config/containers/systemd/gatus.container"
+    owner: "{{ gatus_user }}"
+    group: "{{ gatus_user }}"
+    mode: "0644"
+  notify: Redémarrer Gatus
+
+- name: Prendre en compte une configuration nouvelle ou modifiée
+  ansible.builtin.meta: flush_handlers
+
+- name: S'assurer que Gatus est démarré
+  ansible.builtin.systemd_service:
+    name: gatus.service
+    scope: user
+    state: started
+    daemon_reload: true
+  become: true
+  become_user: "{{ gatus_user }}"
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ gatus_uid }}"
+
+# --- Pare-feu ---
+- name: Autoriser l'accès à Gatus depuis le réseau local
+  community.general.ufw:
+    rule: allow
+    port: "{{ gatus_port }}"
+    proto: tcp
+    from_ip: "{{ homelab_lan_subnet }}"
+    comment: Gatus LAN
+
+# --- Vérification ---
+- name: Attendre que Gatus réponde
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ gatus_port }}/api/v1/endpoints/statuses"
+    return_content: true
+  register: gatus_health
+  until: gatus_health.status == 200
+  retries: 30
+  delay: 10
+  check_mode: false
+
+- name: Afficher l'adresse de Gatus
+  ansible.builtin.debug:
+    msg: "Gatus est en ligne : http://{{ homelab_hostname }}:{{ gatus_port }} ({{ gatus_endpoints | length }} points de contrôle)"

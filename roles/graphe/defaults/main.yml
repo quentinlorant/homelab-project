@@ -1,0 +1,20 @@
+---
+graphe_user: "{{ homelab_admin_user }}"
+
+# Serveur web statique
+graphe_image: docker.io/library/nginx:alpine
+graphe_port: 8090
+
+graphe_data_dir: "{{ homelab_data_root }}/containers/graphe"
+graphe_www_dir: "{{ graphe_data_dir }}/www"
+
+# Vaults représentés (un graphe par vault, jamais mélangés)
+graphe_vaults_root: "{{ homelab_data_root }}/vaults"
+graphe_vaults:
+  - id: pro
+    label: Vault pro
+  - id: knight
+    label: Vault Knight
+
+# Fréquence de régénération (syntaxe OnCalendar de systemd)
+graphe_schedule: "*:0/15"

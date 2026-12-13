@@ -1,0 +1,12 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Génération du graphe des vaults Obsidian
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I {{ graphe_home }}/.local/lib/vault-graph/vault_graph.py \
+    --vaults-root {{ graphe_vaults_root }} \
+    --output {{ graphe_www_dir }}/data{% for vault in graphe_vaults %} \
+    --vault "{{ vault.id }}:{{ vault.label }}"{% endfor %}
+
+Nice=10

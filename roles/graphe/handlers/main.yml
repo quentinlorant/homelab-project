@@ -1,0 +1,11 @@
+---
+- name: Redémarrer le serveur du graphe
+  ansible.builtin.systemd_service:
+    name: graphe.service
+    scope: user
+    state: restarted
+    daemon_reload: true
+  become: true
+  become_user: "{{ graphe_user }}"
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ graphe_uid }}"

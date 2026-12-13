@@ -1,0 +1,22 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Graphe 3D des vaults - serveur web statique
+
+[Container]
+ContainerName=graphe
+Image={{ graphe_image }}
+AutoUpdate=registry
+PublishPort={{ graphe_port }}:80
+
+# Pages et données en lecture seule : le serveur web ne peut rien modifier
+Volume={{ graphe_www_dir }}:/usr/share/nginx/html:ro
+
+Environment=TZ={{ homelab_timezone }}
+
+[Service]
+Restart=always
+RestartSec=30
+TimeoutStartSec=900
+
+[Install]
+WantedBy=default.target

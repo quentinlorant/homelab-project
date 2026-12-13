@@ -18,6 +18,26 @@
         container: syncthing
         showStats: true
 
+    - Graphe des vaults:
+        icon: obsidian.png
+        href: http://{{ homelab_hostname }}:8090
+        description: Notes et liens en 3D
+        siteMonitor: http://127.0.0.1:8090/
+        server: podman
+        container: graphe
+        showStats: true
+
+    - Gatus:
+        icon: gatus.png
+        href: http://{{ homelab_hostname }}:8080
+        description: Supervision et alertes
+        siteMonitor: http://127.0.0.1:8080/
+        server: podman
+        container: gatus
+        widget:
+          type: gatus
+          url: http://127.0.0.1:8080
+
 - Accès:
     - Tailscale:
         icon: tailscale.png

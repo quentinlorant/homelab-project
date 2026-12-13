@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Graphe des vaults</title>
+<style>
+  :root { --bg: #0f1115; --panel: rgba(22, 25, 32, 0.85); --text: #e6e8ec; --muted: #9aa1ad; --line: #2a2f3a; --accent: #6ea8fe; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden; }
+  #graph { position: absolute; inset: 0; }
+  .panel { position: absolute; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; backdrop-filter: blur(6px); }
+  #top { top: 14px; left: 14px; display: flex; flex-direction: column; gap: 10px; max-width: 340px; }
+  #top h1 { margin: 0; font-size: 16px; font-weight: 600; }
+  #vaults { display: flex; gap: 6px; flex-wrap: wrap; }
+  button { background: transparent; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 5px 10px; cursor: pointer; font: inherit; }
+  button:hover { border-color: var(--muted); }
+  button.active { border-color: var(--accent); color: var(--accent); }
+  input { width: 100%; background: #161920; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font: inherit; }
+  #stats, #updated { color: var(--muted); font-size: 12px; }
+  #legend { bottom: 14px; left: 14px; display: flex; flex-wrap: wrap; gap: 6px 14px; max-width: 70%; font-size: 12px; color: var(--muted); }
+  #legend span { display: inline-flex; align-items: center; gap: 6px; }
+  #legend i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  #message { top: 50%; left: 50%; transform: translate(-50%, -50%); display: none; text-align: center; }
+  body.embed #top { display: none; }
+  .label { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px; font-size: 12px; color: var(--text); }
+  .label small { color: var(--muted); }
+</style>
+</head>
+<body>
+<div id="graph"></div>
+
+<div id="top" class="panel">
+  <h1>Graphe des vaults</h1>
+  <div id="vaults"></div>
+  <input id="search" type="search" placeholder="Rechercher une note" list="notes" autocomplete="off">
+  <datalist id="notes"></datalist>
+  <div id="stats"></div>
+  <div id="updated"></div>
+</div>
+<div id="legend" class="panel"></div>
+<div id="message" class="panel"></div>
+
+<script src="https://unpkg.com/3d-force-graph@1"></script>
+<script>
+(() => {
+  const PALETTE = ["#378ADD", "#1D9E75", "#EF9F27", "#D4537E", "#7F77DD", "#E24B4A", "#5DCAA5", "#F0997B", "#85B7EB", "#97C459"];
+  const MISSING_COLOR = "#5e636e";
+  const params = new URLSearchParams(location.search);
+  if (params.get("embed") === "1") document.body.classList.add("embed");
+
+  const el = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const linkEnd = (end) => (typeof end === "object" ? end.id : end);
+
+  let current = null, colors = {}, neighbours = new Map(), hovered = null, nodesById = new Map();
+
+  const Graph = ForceGraph3D()(el("graph"))
+    .backgroundColor("#0f1115")
+    .nodeId("id")
+    .nodeVal((n) => 1 + n.degree * 1.5)
+    .nodeColor((n) => nodeColor(n))
+    .nodeOpacity(0.92)
+    .nodeResolution(16)
+    .nodeLabel((n) => `<div class="label">${esc(n.name)}<br><small>${n.missing ? "note à créer" : esc(n.group)} · ${n.degree} lien${n.degree > 1 ? "s" : ""}${n.tags.length ? " · #" + n.tags.map(esc).join(" #") : ""}</small></div>`)
+    .linkColor((l) => (isHighlighted(l) ? "#ffffff" : "#8a93a6"))
+    .linkOpacity(0.35)
+    .linkWidth((l) => (isHighlighted(l) ? 1.6 : 0.4))
+    .linkDirectionalParticles((l) => (isHighlighted(l) ? 3 : 0))
+    .linkDirectionalParticleWidth(2)
+    .linkDirectionalParticleSpeed(0.006)
+    .onNodeHover((n) => { hovered = n || null; el("graph").style.cursor = n ? "pointer" : "default"; refresh(); })
+    .onNodeClick(focusNode)
+    .onBackgroundClick(() => { hovered = null; refresh(); });
+
+  function nodeColor(n) {
+    if (hovered && n !== hovered && !(neighbours.get(hovered.id) || new Set()).has(n.id)) return "#2c313c";
+    return n.missing ? MISSING_COLOR : colors[n.group];
+  }
+  function isHighlighted(l) {
+    return hovered && (linkEnd(l.source) === hovered.id || linkEnd(l.target) === hovered.id);
+  }
+  function refresh() {
+    Graph.nodeColor(Graph.nodeColor()).linkColor(Graph.linkColor()).linkWidth(Graph.linkWidth())
+      .linkDirectionalParticles(Graph.linkDirectionalParticles());
+  }
+  function focusNode(n) {
+    const distance = 90;
+    const ratio = 1 + distance / Math.max(Math.hypot(n.x, n.y, n.z), 1);
+    Graph.cameraPosition({ x: n.x * ratio, y: n.y * ratio, z: n.z * ratio }, n, 1200);
+    hovered = n; refresh();
+  }
+  function showMessage(text) {
+    el("message").textContent = text;
+    el("message").style.display = text ? "block" : "none";
+  }
+
+  async function fetchJson(url) {
+    const response = await fetch(url, { cache: "no-store" });
+    if (!response.ok) throw new Error(`${url} : ${response.status}`);
+    return response.json();
+  }
+
+  async function loadVault(id) {
+    current = id;
+    params.set("vault", id);
+    history.replaceState(null, "", `?${params}`);
+    document.querySelectorAll("#vaults button").forEach((b) => b.classList.toggle("active", b.dataset.id === id));
+
+    let data;
+    try { data = await fetchJson(`data/${encodeURIComponent(id)}.json`); }
+    catch (e) { showMessage("Graphe indisponible pour ce vault."); return; }
+
+    const groups = [...new Set(data.nodes.filter((n) => !n.missing).map((n) => n.group))].sort((a, b) => a.localeCompare(b, "fr"));
+    colors = Object.fromEntries(groups.map((g, i) => [g, PALETTE[i % PALETTE.length]]));
+
+    neighbours = new Map(data.nodes.map((n) => [n.id, new Set()]));
+    data.links.forEach((l) => { neighbours.get(l.source).add(l.target); neighbours.get(l.target).add(l.source); });
+    nodesById = new Map(data.nodes.map((n) => [n.id, n]));
+    hovered = null;
+    Graph.graphData(data);
+
+    const legend = el("legend");
+    legend.replaceChildren();
+    const addLegend = (label, color) => {
+      const item = document.createElement("span");
+      const dot = document.createElement("i");
+      dot.style.background = color;
+      item.append(dot, document.createTextNode(label));
+      legend.append(item);
+    };
+    groups.forEach((g) => addLegend(g, colors[g]));
+    if (data.nodes.some((n) => n.missing)) addLegend("Notes à créer", MISSING_COLOR);
+
+    const notes = data.nodes.filter((n) => !n.missing).length;
+    el("stats").textContent = `${notes} note${notes > 1 ? "s" : ""} · ${data.links.length} lien${data.links.length > 1 ? "s" : ""}`;
+    el("updated").textContent = `Mis à jour : ${new Date(data.generated).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}`;
+    const list = el("notes");
+    list.replaceChildren(...data.nodes.map((n) => { const o = document.createElement("option"); o.value = n.name; return o; }));
+    showMessage(notes ? "" : "Ce vault ne contient pas encore de note.");
+  }
+
+  el("search").addEventListener("change", (e) => {
+    const query = e.target.value.trim().toLowerCase();
+    const node = Graph.graphData().nodes.find((n) => n.name.toLowerCase() === query)
+      || Graph.graphData().nodes.find((n) => n.name.toLowerCase().includes(query));
+    if (node) focusNode(node);
+  });
+
+  window.addEventListener("resize", () => Graph.width(innerWidth).height(innerHeight));
+
+  fetchJson("data/index.json").then((index) => {
+    const container = el("vaults");
+    index.vaults.forEach((v) => {
+      const button = document.createElement("button");
+      button.dataset.id = v.id;
+      button.textContent = v.label;
+      button.addEventListener("click", () => loadVault(v.id));
+      container.append(button);
+    });
+    const wanted = params.get("vault");
+    const first = index.vaults.find((v) => v.id === wanted) || index.vaults[0];
+    if (first) loadVault(first.id); else showMessage("Aucun vault disponible.");
+  }).catch(() => showMessage("Données du graphe introuvables. Le générateur a-t-il déjà tourné ?"));
+})();
+</script>
+</body>
+</html>

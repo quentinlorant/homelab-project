@@ -1,0 +1,25 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Gatus - supervision et alertes
+
+[Container]
+ContainerName=gatus
+Image={{ gatus_image }}
+AutoUpdate=registry
+
+# Réseau de l'hôte : contrôle des services locaux sur 127.0.0.1
+Network=host
+
+Volume={{ gatus_data_dir }}/config:/config:ro
+Volume={{ gatus_data_dir }}/data:/data
+
+Environment=GATUS_CONFIG_PATH=/config/config.yaml
+Environment=TZ={{ homelab_timezone }}
+
+[Service]
+Restart=always
+RestartSec=30
+TimeoutStartSec=900
+
+[Install]
+WantedBy=default.target
