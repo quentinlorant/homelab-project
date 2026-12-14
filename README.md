@@ -80,7 +80,7 @@ flowchart LR
 | `homepage` | tableau de bord, configuration générée par Ansible — [documentation](docs/homepage.md) | ✅ |
 | `gatus` | supervision et alertes ntfy, configuration déclarative — [documentation](docs/gatus.md) | ✅ |
 | `nvidia` | pilote de calcul à modules signés (Secure Boot), NVIDIA Container Toolkit, CDI — [documentation](docs/nvidia.md) | ✅ |
-| `n8n` | automatisation (Quadlet rootless, données dans `/srv/containers/n8n`, accès au seul vault pro) — [documentation](docs/n8n.md) | ✅ |
+| `n8n` | automatisation (Quadlet rootless, données dans `/srv/containers/n8n`, aucun accès aux vaults) — [documentation](docs/n8n.md) | ✅ |
 | `ollama` | modèles de langage en local sur le GPU (rédaction, embeddings), API réservée au serveur et à Tailscale — [documentation](docs/ollama.md) | ✅ |
 | `graphe` | graphe 3D des vaults (titres et liens uniquement), régénéré toutes les 15 min — [documentation](docs/graphe.md) | ✅ |
 | `glances` | mesure des ressources (CPU, mémoire, réseau, températures), API locale — [documentation](docs/glances.md) | ✅ |

@@ -12,8 +12,8 @@ PublishPort={{ n8n_port }}:5678
 # les fichiers créés dans les volumes appartiennent à {{ n8n_user }}.
 UserNS=keep-id:uid=1000,gid=1000
 
+# Seul volume : ses propres données. Aucun vault Obsidian n'est accessible.
 Volume={{ n8n_data_dir }}:/home/node/.n8n
-Volume={{ n8n_vault_dir }}:/vaults/pro
 
 Environment=TZ={{ homelab_timezone }}
 Environment=GENERIC_TIMEZONE={{ homelab_timezone }}

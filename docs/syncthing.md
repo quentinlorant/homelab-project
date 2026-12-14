@@ -24,7 +24,6 @@ flowchart LR
         PRO[("/srv/vaults/pro")]
         KNI[("/srv/vaults/knight")]
         CFG[("/srv/containers/syncthing<br/>identité, configuration")]
-        N8N["n8n"]
     end
 
     subgraph PC["Poste Linux"]
@@ -40,7 +39,6 @@ flowchart LR
     STS <--> PRO
     STS <--> KNI
     STS <--> CFG
-    N8N -- "écrit la veille" --> PRO
 
     STS <-->|"LAN ou Tailscale<br/>chiffré (TLS)"| STP
     STS <-->|"LAN ou Tailscale<br/>chiffré (TLS)"| STT
@@ -51,7 +49,7 @@ flowchart LR
 1. **Chaque vault est un dossier partagé distinct** dans Syncthing (`vault-pro`, `vault-knight`). Leur séparation est garantie par la configuration : un appareil ne reçoit que les dossiers qui lui sont explicitement partagés.
 2. **Le serveur est le point central** : allumé en permanence, il reçoit les modifications de chaque appareil et les redistribue aux autres dès qu'ils se reconnectent.
 3. **Obsidian lit et écrit des fichiers locaux** sur chaque appareil. Syncthing se charge de propager les changements, sans qu'Obsidian ait connaissance du serveur.
-4. **n8n écrit directement dans le vault pro** côté serveur. Ses notes arrivent sur les autres appareils comme n'importe quelle modification.
+4. **Les vaults ne sont modifiés que depuis Obsidian** : aucun autre service du serveur n'y écrit.
 5. **Les échanges sont chiffrés** (TLS) et authentifiés par l'identifiant unique de chaque appareil. Hors du domicile, ils transitent par Tailscale.
 6. **Le versionnage de fichiers**, activé côté serveur, conserve les anciennes versions des notes modifiées ou supprimées.
 
@@ -70,7 +68,7 @@ flowchart LR
 
 - **Un seul conteneur, un dossier partagé par vault** : la séparation des projets se fait par les partages, sans dupliquer le service.
 - **`Network=host`** : la découverte locale de Syncthing repose sur la diffusion UDP, qui ne traverse pas le réseau isolé d'un conteneur rootless. Le conteneur utilise donc directement le réseau de l'hôte, et le pare-feu limite l'exposition au réseau local.
-- **`UserNS=keep-id:uid=1000,gid=1000`** : les fichiers synchronisés appartiennent à `ninetol` sur l'hôte, comme ceux écrits par n8n. Les deux services partagent le vault pro sans conflit de droits.
+- **`UserNS=keep-id:uid=1000,gid=1000`** : les fichiers synchronisés appartiennent à `ninetol` sur l'hôte, ce qui simplifie les droits et les sauvegardes.
 - **Le dossier parent `/srv/vaults` est monté entier** : l'ajout d'un futur vault ne nécessite pas de modifier le conteneur, seulement la variable `syncthing_vaults`.
 - **Interface protégée par mot de passe** : à définir au premier accès (voir Déploiement).
 

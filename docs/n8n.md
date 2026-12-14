@@ -11,7 +11,7 @@ Plateforme d'automatisation auto-hébergée (édition Community), utilisée nota
 | Exécution | Podman **rootless** (utilisateur `ninetol`), service systemd généré par **Quadlet** |
 | Accès | `http://homelab-project:5678` (réseau local et Tailscale) |
 | Données | `/srv/containers/n8n` (disque de données) |
-| Vault monté | `/srv/vaults/pro` → `/vaults/pro` dans le conteneur |
+| Vaults Obsidian | aucun accès |
 | Mise à jour | automatique, via `podman-auto-update.timer` |
 
 ## Principe
@@ -28,7 +28,6 @@ flowchart LR
         CTR["Conteneur n8n<br/>Podman rootless"]
         AUP["podman-auto-update.timer"]
         DAT[("/srv/containers/n8n<br/>base, clé, réglages")]
-        VLT[("/srv/vaults/pro<br/>notes produites")]
     end
 
     HUB["Docker Hub<br/>n8nio/n8n"]
@@ -40,14 +39,13 @@ flowchart LR
     HUB -- "image" --> CTR
     AUP -- "nouvelle image ?<br/>redémarrage" --> CTR
     CTR <--> DAT
-    CTR <--> VLT
     NAV -- "port 5678" --> CTR
 ```
 
 1. **Ansible** se connecte au serveur en SSH, s'authentifie auprès de Docker Hub, télécharge l'image et dépose le fichier **Quadlet** `n8n.container` dans `~/.config/containers/systemd/`.
 2. **systemd** (session utilisateur de `ninetol`) transforme ce fichier en service `n8n.service`.
 3. Le service lance le **conteneur rootless** et le relance en cas d'arrêt. Grâce au *lingering*, il démarre avec la machine, sans session ouverte.
-4. Le conteneur lit et écrit uniquement dans ses deux volumes : **ses données** (`/srv/containers/n8n`) et **le vault pro** (`/srv/vaults/pro`).
+4. Le conteneur lit et écrit uniquement dans **ses données** (`/srv/containers/n8n`). Les vaults Obsidian ne lui sont pas accessibles.
 5. Chaque jour, **`podman-auto-update`** vérifie si une nouvelle image est publiée et redémarre le conteneur si besoin.
 6. L'interface est accessible depuis un **navigateur**, sur le réseau local ou via Tailscale.
 
@@ -69,7 +67,7 @@ flowchart LR
 - **Rootless** : le conteneur ne dispose d'aucun privilège root sur l'hôte.
 - **Quadlet plutôt que `podman run` ou compose** : la définition du conteneur est un fichier déclaratif transformé en unité systemd native (redémarrage, dépendances, journalisation via journald).
 - **`UserNS=keep-id:uid=1000,gid=1000`** : l'utilisateur interne `node` (UID 1000) est projeté sur `ninetol`. Les fichiers créés dans les volumes appartiennent à l'utilisateur de l'hôte, ce qui simplifie les permissions et les sauvegardes.
-- **Accès limité au vault pro** : seul ce dossier est monté. Le second vault n'est pas visible depuis le conteneur.
+- **Aucun accès aux vaults Obsidian** : le vault pro est une base de connaissances tenue à la main, le vault knight est réservé au jeu de rôle. n8n n'en monte aucun.
 - **Image téléchargée par Ansible avant le démarrage** : un échec de téléchargement remonte clairement dans le playbook au lieu de provoquer une boucle de redémarrages.
 - **Authentification Docker Hub** (rôle `podman`, identifiants dans ansible-vault) : évite la limite de téléchargements anonymes.
 - **`N8N_SECURE_COOKIE=false`** : nécessaire tant que l'accès se fait en HTTP. À retirer lors de la mise en place du reverse proxy HTTPS.
@@ -85,7 +83,6 @@ Définies dans [`roles/n8n/defaults/main.yml`](../roles/n8n/defaults/main.yml), 
 | `n8n_port` | `5678` | port publié sur l'hôte |
 | `n8n_url` | `http://<hostname>:5678` | URL publique (webhooks) |
 | `n8n_data_dir` | `/srv/containers/n8n` | données persistantes |
-| `n8n_vault_dir` | `/srv/vaults/pro` | vault accessible par n8n |
 
 ## Déploiement
 

@@ -10,16 +10,13 @@
     n8n_home: "{{ ansible_facts['getent_passwd'][n8n_user][4] }}"
 
 # --- Données ---
-- name: Créer les dossiers de données et du vault pro
+- name: Créer le dossier de données
   ansible.builtin.file:
-    path: "{{ item }}"
+    path: "{{ n8n_data_dir }}"
     state: directory
     owner: "{{ n8n_user }}"
     group: "{{ n8n_user }}"
     mode: "0750"
-  loop:
-    - "{{ n8n_data_dir }}"
-    - "{{ n8n_vault_dir }}"
 
 # --- Image ---
 - name: Vérifier si l'image n8n est déjà présente

@@ -172,7 +172,7 @@ Le chargement du modèle dans la carte graphique prend quelques secondes. Les ap
 
 ## Évolutions prévues
 
-- Workflow de veille dans n8n : résumé des articles en français, publication dans le vault pro (dépôt `n8n-workflow`).
+- Workflow de veille dans n8n : résumé des articles en français (dépôt `n8n-workflow`).
 - Recherche par le sens dans les vaults Obsidian.
 - Mise en forme des notes de séance de Knight.
 - Tuile dédiée dans Homepage : modèles chargés, mémoire graphique utilisée.
