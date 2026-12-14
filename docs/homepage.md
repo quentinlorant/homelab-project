@@ -67,11 +67,11 @@ La page est organisée en **six onglets**. L'en-tête (ressources, météo, date
 
 | Onglet | Contenu |
 |---|---|
-| Accueil | synthèse Gatus, services, aperçu du graphe et de la veille, accès rapides, favoris |
+| Accueil | synthèse Gatus, services, aperçu du graphe et du journal de veille, accès rapides, favoris |
 | Supervision | page de supervision maison : état de chaque contrôle Gatus, barres d'historique, temps de réponse |
 | Ressources | page maison : vagues du processeur, de la mémoire, de la bande passante et de la température, jauges des disques, GPU dès qu'il est détecté ([Glances](glances.md)) |
 | Sauvegardes | état de la dernière sauvegarde, instantanés récents, taille du dépôt, espace libre ([Sauvegarde](sauvegarde.md)) |
-| Veille | dernières notes du dossier `Veille/` en grand format |
+| Veille | journal « Le Home-Dino » ([Veille](veille.md)) |
 | Graphe | graphe 3D de tous les vaults, avec recherche |
 
 Les onglets sont définis dans `settings.yaml` : chaque groupe de services est rattaché à un onglet (`tab`), et l'ordre des groupes fixe l'ordre des onglets. Les cadres intégrés en plein format (adresse contenant `grand=1`) sont agrandis par `custom.css`, et `custom.js` ajoute une icône Tabler devant chaque onglet (variable `homepage_onglets_icones`).
@@ -84,9 +84,8 @@ Les onglets sont définis dans `settings.yaml` : chaque groupe de services est r
 - **Logos hébergés par Homepage** : Ansible télécharge une fois les logos des services dans `images/logos/`. Le navigateur n'a plus besoin de les chercher sur un site externe, ce qui évite les logos manquants sur certains appareils. Homepage ne sert que les images présentes à son démarrage : l'ajout d'un logo le redémarre.
 - **Hauteur des pages intégrées adaptée à leur contenu** : chaque page transmet la hauteur de son contenu à Homepage (`postMessage`), et le cadre prend cette hauteur. Sur un téléphone ou une fenêtre réduite, où les cartes passent sur une colonne, tout reste visible et la page défile normalement. Seuls les messages venant du serveur des pages intégrées sont pris en compte. Le graphe 3D garde une hauteur fixe.
 - **Pages maison pour la supervision et les ressources** : les widgets natifs (graphiques Glances, cadre Gatus) étaient trop limités visuellement ; les pages dédiées gardent la même apparence que le tableau de bord.
-- **Pages intégrées par le widget iFrame** : statut Gatus, graphe, veille et sauvegardes.
-- **Graphe et veille intégrés par le widget iFrame** : les deux pages sont servies par le rôle `graphe`. Le paramètre `transparent=1` rend le fond du graphe transparent pour laisser voir le verre dépoli, `embed=1` masque ses contrôles.
-- **Liens `obsidian://`** dans le panneau de veille : un clic ouvre la note dans l'application Obsidian du poste, si le vault y porte le nom défini par `homepage_obsidian_vault`.
+- **Pages intégrées par le widget iFrame** : statut Gatus, graphe, journal de veille, versions et sauvegardes. Quand on tourne une page du journal, celui-ci demande à Homepage de revenir à son début (message `homelab-haut`).
+- **Graphe et journal intégrés par le widget iFrame** : les deux pages sont servies par le rôle `graphe`. Le paramètre `transparent=1` rend le fond du graphe transparent pour laisser voir le verre dépoli, `embed=1` masque ses contrôles.
 
 - **Configuration entièrement générée par Ansible** : le tableau de bord est versionné et reproductible. Une modification faite à la main sur le serveur est écrasée au déploiement suivant ; elle se fait dans les modèles du rôle.
 - **`Network=host`** : Homepage joint les services locaux sur `127.0.0.1`, sans dépendre de la résolution de noms ni du réseau du conteneur.
@@ -108,7 +107,7 @@ Définies dans [`roles/homepage/defaults/main.yml`](../roles/homepage/defaults/m
 | `homepage_theme` / `homepage_color` | `dark` / `slate` | apparence |
 | `homepage_background` | `/images/fond.svg` | image de fond (dossier `files/` du rôle) |
 | `homepage_card_blur` | `xl` | intensité du verre dépoli |
-| `homepage_graphe_url` | `http://<hostname>:8090` | pages du graphe et de la veille |
+| `homepage_graphe_url` | `http://<hostname>:8090` | pages du graphe et du journal de veille |
 | `homepage_obsidian_vault` | `pro` | nom du vault Obsidian sur le poste |
 | `homepage_net_iface` | interface par défaut | interface affichée sur la page Ressources |
 | `homepage_sensor` | `Package id 0` | sonde de température affichée |

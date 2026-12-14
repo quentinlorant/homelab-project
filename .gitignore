@@ -11,3 +11,6 @@
 .idea/
 *.swp
 .DS_Store
+# Fichiers générés par Python
+__pycache__/
+*.pyc

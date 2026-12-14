@@ -27,7 +27,7 @@ flowchart LR
         subgraph POD["Podman rootless + Quadlet"]
             HP["Homepage<br/>tableau de bord"]
             GA["Gatus<br/>supervision, alertes"]
-            N8N["n8n<br/>automatisation, veille"]
+            N8N["n8n<br/>automatisation, journal de veille"]
             OL["Ollama<br/>modèles de langage (GPU)"]
             ST["Syncthing<br/>synchro des vaults"]
             GR["Graphe 3D<br/>notes et liens"]
@@ -80,9 +80,9 @@ flowchart LR
 | `homepage` | tableau de bord, configuration générée par Ansible — [documentation](docs/homepage.md) | ✅ |
 | `gatus` | supervision et alertes ntfy, configuration déclarative — [documentation](docs/gatus.md) | ✅ |
 | `nvidia` | pilote de calcul à modules signés (Secure Boot), NVIDIA Container Toolkit, CDI — [documentation](docs/nvidia.md) | ✅ |
-| `n8n` | automatisation (Quadlet rootless, données dans `/srv/containers/n8n`, aucun accès aux vaults) — [documentation](docs/n8n.md) | ✅ |
+| `n8n` | automatisation (Quadlet rootless, données dans `/srv/containers/n8n`, aucun accès aux vaults), dossier et configuration du journal de veille — [documentation](docs/n8n.md) | ✅ |
 | `ollama` | modèles de langage en local sur le GPU (rédaction, embeddings), API réservée au serveur et à Tailscale — [documentation](docs/ollama.md) | ✅ |
-| `graphe` | graphe 3D des vaults (titres et liens uniquement), régénéré toutes les 15 min — [documentation](docs/graphe.md) | ✅ |
+| `graphe` | graphe 3D des vaults (titres et liens uniquement), régénéré toutes les 15 min, page du journal de veille — [documentation](docs/graphe.md) | ✅ |
 | `glances` | mesure des ressources (CPU, mémoire, réseau, températures), API locale — [documentation](docs/glances.md) | ✅ |
 | `versions` | inventaire des versions installées et publiées (système et conteneurs), affiché dans Homepage — [documentation](docs/versions.md) | ✅ |
 | `sauvegarde` | restic vers disque externe, rétention, alertes ntfy — [documentation](docs/sauvegarde.md) | 🟡 prêt, en attente du disque |
@@ -93,6 +93,7 @@ flowchart LR
 | Service | Fiche |
 |---|---|
 | n8n | [docs/n8n.md](docs/n8n.md) |
+| Journal de veille « Le Home-Dino » | [docs/veille.md](docs/veille.md) |
 | Syncthing | [docs/syncthing.md](docs/syncthing.md) |
 | Homepage | [docs/homepage.md](docs/homepage.md) |
 | Graphe des vaults | [docs/graphe.md](docs/graphe.md) |

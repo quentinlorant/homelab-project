@@ -1,6 +1,7 @@
 // {{ ansible_managed }}
 // 1. Ajoute une icône Tabler devant le nom de chaque onglet.
 // 2. Adapte la hauteur des pages intégrées à leur contenu.
+// 3. Ramène au début d'une page intégrée qui le demande (journal de veille).
 (() => {
   const ICONES = {
 {% for onglet, icone in homepage_onglets_icones.items() %}
@@ -34,5 +35,12 @@
     if (!Number.isFinite(h) || h < 100 || h > 10000) return;
     const cadre = [...document.querySelectorAll('iframe[src*="grand=1"]')].find((f) => f.contentWindow === e.source);
     if (cadre) cadre.style.setProperty("height", `${h}px`, "important");
+  });
+
+  // Une page intégrée demande à revenir à son début (journal : changement de page)
+  window.addEventListener("message", (e) => {
+    if (e.origin !== ORIGINE || !e.data || e.data.type !== "homelab-haut") return;
+    const cadre = [...document.querySelectorAll("iframe")].find((f) => f.contentWindow === e.source);
+    if (cadre && cadre.getBoundingClientRect().top < 0) cadre.scrollIntoView({ block: "start" });
   });
 })();

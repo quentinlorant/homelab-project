@@ -20,7 +20,7 @@ iframe[src*="grand=1"] {
   min-height: 480px;
 }
 
-/* Journal de veille : le cadre occupe toute la hauteur disponible (un seul défilement, dans le journal) */
+/* Journal de veille : hauteur de départ, remplacée dès que la page envoie la hauteur de son contenu (custom.js) */
 iframe[name="journal"] {
   height: calc(100vh - 13rem) !important;
   min-height: 560px;
