@@ -1,5 +1,6 @@
 // {{ ansible_managed }}
-// Ajoute une icône Tabler devant le nom de chaque onglet.
+// 1. Ajoute une icône Tabler devant le nom de chaque onglet.
+// 2. Sur téléphone, adapte la hauteur des pages intégrées à leur contenu.
 (() => {
   const ICONES = {
 {% for onglet, icone in homepage_onglets_icones.items() %}
@@ -22,4 +23,28 @@
 
   decorer();
   new MutationObserver(decorer).observe(document.body, { childList: true, subtree: true });
+})();
+
+(() => {
+  const ORIGINE = new URL({{ homepage_graphe_url | to_json }}).origin;
+  const MOBILE = window.matchMedia("(max-width: 768px)");
+  const hauteurs = new Map();
+
+  function appliquer(cadre) {
+    const h = hauteurs.get(cadre);
+    if (MOBILE.matches && h) cadre.style.setProperty("height", `${h}px`, "important");
+    else cadre.style.removeProperty("height");
+  }
+
+  window.addEventListener("message", (e) => {
+    if (e.origin !== ORIGINE || !e.data || e.data.type !== "homelab-hauteur") return;
+    const h = Number(e.data.hauteur);
+    if (!Number.isFinite(h) || h < 100 || h > 10000) return;
+    const cadre = [...document.querySelectorAll('iframe[src*="grand=1"]')].find((f) => f.contentWindow === e.source);
+    if (!cadre) return;
+    hauteurs.set(cadre, h);
+    appliquer(cadre);
+  });
+
+  MOBILE.addEventListener("change", () => hauteurs.forEach((_, cadre) => appliquer(cadre)));
 })();

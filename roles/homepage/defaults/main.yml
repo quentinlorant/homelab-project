@@ -49,3 +49,8 @@ homepage_onglets_icones:
 # Liens rapides
 homepage_github_user: quentinlorant
 homepage_box_url: "http://{{ ansible_facts['default_ipv4']['gateway'] }}"
+
+# Logos des services, téléchargés une fois et servis par Homepage lui-même
+# (aucun appel à un site externe depuis le navigateur pour les afficher)
+homepage_logos_source: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png
+homepage_logos: [gatus, n8n, syncthing, obsidian, tailscale, github, ntfy, docker, restic, ansible, podman, homepage]

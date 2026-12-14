@@ -58,7 +58,7 @@ flowchart LR
 | **Podman** (rootless) + **Quadlet** | exécution du conteneur, piloté par systemd |
 | **Socket API Podman** | état et statistiques des conteneurs |
 | **Open-Meteo** | météo, sans clé d'API |
-| **Dashboard Icons** | icônes des services (`n8n.png`, `syncthing.png`…) |
+| **Dashboard Icons** | logos des services, téléchargés par Ansible et servis localement |
 | **Ansible** | génération de la configuration et déploiement |
 
 ## Organisation de la page
@@ -81,6 +81,8 @@ Les onglets sont définis dans `settings.yaml` : chaque groupe de services est r
 ## Choix techniques
 
 - **Fond déjà assombri dans l'image** : le flou des cartes (`cardBlur`) est incompatible avec les filtres de luminosité et de flou du fond ; l'image SVG intègre donc directement son voile sombre. Format vectoriel : quelques kilo-octets, net à toutes les résolutions.
+- **Logos hébergés par Homepage** : Ansible télécharge une fois les logos des services dans `images/logos/`. Le navigateur n'a plus besoin de les chercher sur un site externe, ce qui évite les logos manquants sur certains appareils. Homepage ne sert que les images présentes à son démarrage : l'ajout d'un logo le redémarre.
+- **Affichage sur téléphone** : chaque page intégrée transmet la hauteur de son contenu à Homepage (`postMessage`). Sur un écran étroit, le cadre prend cette hauteur et la page défile normalement ; sur ordinateur, la hauteur fixe est conservée. Seuls les messages venant du serveur des pages intégrées sont pris en compte.
 - **Pages maison pour la supervision et les ressources** : les widgets natifs (graphiques Glances, cadre Gatus) étaient trop limités visuellement ; les pages dédiées gardent la même apparence que le tableau de bord.
 - **Pages intégrées par le widget iFrame** : statut Gatus, graphe, veille et sauvegardes.
 - **Graphe et veille intégrés par le widget iFrame** : les deux pages sont servies par le rôle `graphe`. Le paramètre `transparent=1` rend le fond du graphe transparent pour laisser voir le verre dépoli, `embed=1` masque ses contrôles.
@@ -125,7 +127,7 @@ ansible-playbook site.yml -K --tags homepage --diff
 1. Ajouter une entrée dans [`services.yaml.j2`](../roles/homepage/templates/config/services.yaml.j2) : nom, icône, lien, description, et si possible `siteMonitor` et `container`.
 2. Relancer le rôle : la page se met à jour sans redémarrage.
 
-Les noms d'icônes disponibles sont ceux du projet *Dashboard Icons* (`<service>.png`), ou les icônes Material Design (`mdi-<nom>`).
+Pour un logo du projet *Dashboard Icons*, ajouter son nom à `homepage_logos` puis l'utiliser avec `icon: /images/logos/<service>.png`. Les icônes Material Design (`mdi-<nom>`) s'utilisent directement.
 
 ## Exploitation
 

@@ -84,5 +84,22 @@
   setInterval(charger, 5 * 60 * 1000);
 })();
 </script>
+<script>
+// Hauteur du contenu, transmise à Homepage : sur téléphone, le cadre s'agrandit
+// et la page défile normalement au lieu d'un défilement dans le cadre.
+(() => {
+  if (window.parent === window) return;
+  let derniere = 0;
+  const envoyer = () => {
+    const h = Math.ceil(Math.max(document.documentElement.scrollHeight, document.body.scrollHeight));
+    if (h === derniere) return;
+    derniere = h;
+    window.parent.postMessage({ type: "homelab-hauteur", hauteur: h }, "*");
+  };
+  new ResizeObserver(envoyer).observe(document.body);
+  window.addEventListener("load", envoyer);
+  setInterval(envoyer, 2000);
+})();
+</script>
 </body>
 </html>

@@ -21,6 +21,7 @@
     - "{{ homepage_data_dir }}"
     - "{{ homepage_data_dir }}/config"
     - "{{ homepage_data_dir }}/images"
+    - "{{ homepage_data_dir }}/images/logos"
 
 - name: Déployer les images (fond d'écran)
   ansible.builtin.copy:
@@ -29,6 +30,22 @@
     owner: "{{ homepage_user }}"
     group: "{{ homepage_user }}"
     mode: "0644"
+
+# Homepage (Next.js) ne sert que les fichiers d'images présents à son démarrage :
+# un logo ajouté impose un redémarrage
+- name: Télécharger les logos des services
+  ansible.builtin.get_url:
+    url: "{{ homepage_logos_source }}/{{ item }}.png"
+    dest: "{{ homepage_data_dir }}/images/logos/{{ item }}.png"
+    owner: "{{ homepage_user }}"
+    group: "{{ homepage_user }}"
+    mode: "0644"
+  loop: "{{ homepage_logos }}"
+  register: homepage_logos_get
+  notify: Redémarrer Homepage
+  until: homepage_logos_get is succeeded
+  retries: 3
+  delay: 5
 
 # Version de chaque page intégrée (empreinte de son contenu) : ajoutée à l'adresse des cadres,
 # elle oblige le navigateur à recharger une page dès qu'elle a changé

@@ -2,7 +2,7 @@
 # ===================== Accueil =====================
 - Supervision:
     - Gatus:
-        icon: gatus.png
+        icon: /images/logos/gatus.png
         href: http://{{ homelab_hostname }}:8080
         description: Disponibilité des services et alertes
         siteMonitor: http://127.0.0.1:8080/
@@ -14,7 +14,7 @@
 
 - Services:
     - n8n:
-        icon: n8n.png
+        icon: /images/logos/n8n.png
         href: http://{{ homelab_hostname }}:5678
         description: Automatisation et veille
         siteMonitor: http://127.0.0.1:5678/healthz
@@ -23,7 +23,7 @@
         showStats: true
 
     - Syncthing:
-        icon: syncthing.png
+        icon: /images/logos/syncthing.png
         href: http://{{ homelab_hostname }}:8384
         description: Synchronisation des vaults
         siteMonitor: http://127.0.0.1:8384/rest/noauth/health
@@ -33,7 +33,7 @@
 
 - Base de connaissances:
     - Graphe du vault pro:
-        icon: obsidian.png
+        icon: /images/logos/obsidian.png
         href: {{ homepage_graphe_url }}
         description: Notes et liens en 3D
         siteMonitor: http://127.0.0.1:8090/
@@ -57,7 +57,7 @@
 
 - Accès:
     - Tailscale:
-        icon: tailscale.png
+        icon: /images/logos/tailscale.png
         href: https://login.tailscale.com/admin/machines
         description: Réseau privé et appareils
     - Box Internet:
@@ -65,15 +65,15 @@
         href: {{ homepage_box_url }}
         description: Administration de la box
     - GitHub:
-        icon: github.png
+        icon: /images/logos/github.png
         href: https://github.com/{{ homepage_github_user }}/homelab-project
         description: Dépôt Ansible du homelab
     - ntfy:
-        icon: ntfy.png
+        icon: /images/logos/ntfy.png
         href: https://ntfy.sh/app
         description: Notifications
     - Docker Hub:
-        icon: docker.png
+        icon: /images/logos/docker.png
         href: https://hub.docker.com
         description: Registre des images
     - CERT-FR:
@@ -88,7 +88,7 @@
 # ===================== Supervision =====================
 - Statut détaillé:
     - Supervision:
-        icon: gatus.png
+        icon: /images/logos/gatus.png
         href: http://{{ homelab_hostname }}:8080
         description: Historique et temps de réponse de chaque contrôle (source Gatus)
         widget:
@@ -112,7 +112,7 @@
 # ===================== Sauvegardes =====================
 - État des sauvegardes:
     - Sauvegarde restic:
-        icon: restic.png
+        icon: /images/logos/restic.png
         description: Sauvegarde quotidienne de /srv vers le disque externe
         widget:
           type: iframe
@@ -134,7 +134,7 @@
 # ===================== Graphe =====================
 - Graphe des vaults:
     - Graphe 3D:
-        icon: obsidian.png
+        icon: /images/logos/obsidian.png
         href: {{ homepage_graphe_url }}
         description: Tous les vaults, recherche et navigation
         widget:

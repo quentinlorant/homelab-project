@@ -7,7 +7,7 @@
 <style>
   html, body { margin: 0; background: transparent; color: #e6e8ec; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
   body { padding: 6px; box-sizing: border-box; }
-  .grille { display: grid; grid-template-columns: repeat(auto-fit, minmax(520px, 1fr)); gap: 12px; }
+  .grille { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(520px, 100%), 1fr)); gap: 12px; }
   .carte { background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.09); border-radius: 12px; padding: 12px 14px 8px; }
   .entete { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
   .titre { color: #c9ced8; font-size: 13px; }
@@ -276,6 +276,23 @@
   restaurer();
   mesurer(); setInterval(mesurer, INTERVALLE);
   requestAnimationFrame(animer);
+})();
+</script>
+<script>
+// Hauteur du contenu, transmise à Homepage : sur téléphone, le cadre s'agrandit
+// et la page défile normalement au lieu d'un défilement dans le cadre.
+(() => {
+  if (window.parent === window) return;
+  let derniere = 0;
+  const envoyer = () => {
+    const h = Math.ceil(Math.max(document.documentElement.scrollHeight, document.body.scrollHeight));
+    if (h === derniere) return;
+    derniere = h;
+    window.parent.postMessage({ type: "homelab-hauteur", hauteur: h }, "*");
+  };
+  new ResizeObserver(envoyer).observe(document.body);
+  window.addEventListener("load", envoyer);
+  setInterval(envoyer, 2000);
 })();
 </script>
 </body>
