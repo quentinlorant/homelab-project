@@ -1,0 +1,150 @@
+---
+# ====================== Pilote ======================
+- name: Installer l'outil de sélection des pilotes Ubuntu
+  ansible.builtin.apt:
+    name: [ubuntu-drivers-common, mokutil, pciutils]
+    state: present
+
+- name: Vérifier la présence d'une carte NVIDIA
+  ansible.builtin.shell: lspci -nn | grep -i 'vga.*nvidia\|3d.*nvidia'
+  register: nvidia_carte
+  changed_when: false
+  failed_when: nvidia_carte.rc != 0
+
+- name: Lire l'état de Secure Boot
+  ansible.builtin.command: mokutil --sb-state
+  register: nvidia_secure_boot
+  changed_when: false
+  failed_when: false
+
+- name: Lister les pilotes de calcul proposés par Ubuntu
+  ansible.builtin.command: ubuntu-drivers list --gpgpu
+  register: nvidia_liste
+  changed_when: false
+
+# Lignes du type : nvidia-driver-580-server-open, (kernel modules provided by linux-modules-nvidia-580-server-open-generic)
+- name: Relever les branches disposant de modules signés
+  ansible.builtin.set_fact:
+    nvidia_signees: "{{ nvidia_liste.stdout | regex_findall('nvidia-driver-(\\S+?), \\(kernel modules provided by linux-modules-nvidia') }}"
+
+- name: Choisir la branche du pilote (la plus récente selon l'ordre de préférence)
+  ansible.builtin.set_fact:
+    nvidia_branche_choisie: >-
+      {% set ns = namespace(choix='') %}
+      {% for suffixe in nvidia_preferences %}
+      {% if not ns.choix %}
+      {% set candidates = nvidia_signees | select('match', '^[0-9]+' ~ suffixe ~ '$') | sort | list %}
+      {% if candidates %}{% set ns.choix = candidates | last %}{% endif %}
+      {% endif %}
+      {% endfor %}
+      {{ nvidia_branche if nvidia_branche | length > 0 else ns.choix }}
+
+- name: Nettoyer la branche retenue
+  ansible.builtin.set_fact:
+    nvidia_branche_choisie: "{{ nvidia_branche_choisie | trim }}"
+
+- name: Refuser un pilote sans modules signés (Secure Boot)
+  ansible.builtin.assert:
+    that:
+      - nvidia_branche_choisie is defined
+      - nvidia_branche_choisie | length > 0
+      - nvidia_branche_choisie in nvidia_signees or not nvidia_refuser_dkms
+    fail_msg: >-
+      Aucune branche avec modules précompilés et signés n'a été trouvée.
+      Branches signées disponibles : {{ nvidia_signees | default([]) }}.
+      Un pilote DKMS exigerait d'enregistrer une clé au démarrage (Secure Boot :
+      {{ nvidia_secure_boot.stdout | default('inconnu') }}). Installation annulée.
+    success_msg: "Branche retenue : {{ nvidia_branche_choisie }} (modules signés par Canonical)"
+
+- name: Installer le pilote de calcul (sans interface graphique, modules signés)
+  ansible.builtin.command: "ubuntu-drivers install --gpgpu nvidia:{{ nvidia_branche_choisie }}"
+  args:
+    creates: "/usr/share/doc/linux-modules-nvidia-{{ nvidia_branche_choisie }}-generic"
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+
+- name: Installer nvidia-smi
+  ansible.builtin.apt:
+    name: "nvidia-utils-{{ nvidia_branche_choisie | regex_replace('-open$', '') }}"
+    state: present
+
+- name: Vérifier qu'aucun module compilé localement (DKMS) n'est installé
+  ansible.builtin.shell: "dpkg-query -W -f='${Package} ${Status}\\n' 'nvidia-dkms-*' 2>/dev/null | grep -c 'install ok installed' || true"
+  register: nvidia_dkms
+  changed_when: false
+  failed_when: nvidia_refuser_dkms and nvidia_dkms.stdout | int > 0
+
+- name: Vérifier si le module NVIDIA est chargé
+  ansible.builtin.command: nvidia-smi -L
+  register: nvidia_smi
+  changed_when: false
+  failed_when: false
+
+- name: Redémarrer le serveur pour charger le pilote
+  ansible.builtin.reboot:
+    msg: "Redémarrage pour charger le pilote NVIDIA"
+    reboot_timeout: 900
+    post_reboot_delay: 20
+  when: nvidia_smi.rc != 0 and nvidia_redemarrage_auto
+
+- name: Contrôler le pilote après installation
+  ansible.builtin.command: nvidia-smi --query-gpu=name,driver_version,memory.total --format=csv,noheader
+  register: nvidia_etat
+  changed_when: false
+
+# ====================== Accès depuis les conteneurs ======================
+- name: Ajouter le dépôt du NVIDIA Container Toolkit
+  ansible.builtin.deb822_repository:
+    name: nvidia-container-toolkit
+    types: deb
+    uris: "{{ nvidia_toolkit_depot }}"
+    suites: /
+    signed_by: "{{ nvidia_toolkit_cle }}"
+
+- name: Installer le NVIDIA Container Toolkit
+  ansible.builtin.apt:
+    name: nvidia-container-toolkit
+    state: present
+    update_cache: true
+
+# CDI : description standard des périphériques GPU, utilisée par Podman (rootless compris)
+- name: Générer la description CDI du GPU
+  ansible.builtin.command: nvidia-ctk cdi generate --output=/etc/cdi/nvidia.yaml
+  changed_when: false
+
+- name: Activer la régénération automatique de la description CDI (si disponible)
+  ansible.builtin.systemd_service:
+    name: nvidia-cdi-refresh.path
+    enabled: true
+    state: started
+  failed_when: false
+
+- name: Lister les périphériques CDI
+  ansible.builtin.command: nvidia-ctk cdi list
+  register: nvidia_cdi
+  changed_when: false
+
+# ====================== Vérification de bout en bout ======================
+- name: Récupérer l'UID de l'utilisateur des conteneurs
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ nvidia_user }}"
+
+- name: Tester l'accès au GPU depuis un conteneur rootless
+  ansible.builtin.command: >-
+    podman run --rm --device nvidia.com/gpu=all
+    {{ nvidia_image_test }} nvidia-smi -L
+  register: nvidia_test_conteneur
+  changed_when: false
+  become: true
+  become_user: "{{ nvidia_user }}"
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ ansible_facts['getent_passwd'][nvidia_user][1] }}"
+
+- name: Résumé
+  ansible.builtin.debug:
+    msg:
+      - "Carte : {{ nvidia_etat.stdout }}"
+      - "Secure Boot : {{ nvidia_secure_boot.stdout | default('inconnu') }}"
+      - "Périphériques CDI : {{ nvidia_cdi.stdout_lines | select('search', 'nvidia.com/gpu') | list }}"
+      - "Depuis un conteneur rootless : {{ nvidia_test_conteneur.stdout }}"

@@ -17,3 +17,6 @@ homelab_data_dirs:
 
 # --- Domaine (à renseigner plus tard pour Caddy + HTTPS) ---
 homelab_domain: ""
+
+# --- Carte graphique NVIDIA ---
+homelab_gpu_nvidia: true

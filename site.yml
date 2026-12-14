@@ -12,6 +12,9 @@
       tags: [tailscale]
     - role: podman
       tags: [podman]
+    - role: nvidia
+      tags: [nvidia]
+      when: homelab_gpu_nvidia | default(false)
     - role: n8n
       tags: [n8n]
     - role: syncthing

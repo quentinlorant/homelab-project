@@ -14,6 +14,11 @@ PodmanArgs=--pid=host
 # Disque de données, en lecture seule, pour son occupation (/ est vu via le stockage des conteneurs)
 Volume={{ homelab_data_root }}:{{ homelab_data_root }}:ro
 Volume=/etc/os-release:/etc/os-release:ro
+{% if homelab_gpu_nvidia | default(false) %}
+
+# Carte graphique, décrite par CDI (rôle nvidia)
+AddDevice=nvidia.com/gpu=all
+{% endif %}
 
 # Serveur d'API seul (sans interface web), à l'écoute du serveur uniquement
 # Valeur entre guillemets : sans eux, Quadlet découpe la variable aux espaces

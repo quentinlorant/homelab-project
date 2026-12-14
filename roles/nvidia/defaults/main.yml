@@ -1,0 +1,21 @@
+---
+nvidia_user: "{{ homelab_admin_user }}"
+
+# Branche du pilote (ex. "580-server-open"). Vide : choisie automatiquement parmi celles
+# qu'Ubuntu propose avec des modules signés, par ordre de préférence ci-dessous.
+nvidia_branche: ""
+nvidia_preferences: ["-server-open", "-server", "-open", ""]
+
+# Refuser un pilote compilé localement (DKMS) : avec Secure Boot actif, il exigerait
+# l'enregistrement d'une clé au démarrage, sur la console du serveur
+nvidia_refuser_dkms: true
+
+# Redémarrage automatique si le module n'est pas chargé après installation
+nvidia_redemarrage_auto: true
+
+# Dépôt du NVIDIA Container Toolkit
+nvidia_toolkit_depot: https://nvidia.github.io/libnvidia-container/stable/deb/amd64
+nvidia_toolkit_cle: https://nvidia.github.io/libnvidia-container/gpgkey
+
+# Image légère utilisée pour vérifier l'accès au GPU depuis un conteneur rootless
+nvidia_image_test: docker.io/library/ubuntu:24.04

@@ -76,6 +76,7 @@ flowchart LR
 | `syncthing` | synchronisation des vaults Obsidian (un dossier partagé par vault) — [documentation](docs/syncthing.md) | ✅ |
 | `homepage` | tableau de bord, configuration générée par Ansible — [documentation](docs/homepage.md) | ✅ |
 | `gatus` | supervision et alertes ntfy, configuration déclarative — [documentation](docs/gatus.md) | ✅ |
+| `nvidia` | pilote de calcul à modules signés (Secure Boot), NVIDIA Container Toolkit, CDI — [documentation](docs/nvidia.md) | ✅ |
 | `n8n` | automatisation (Quadlet rootless, données dans `/srv/containers/n8n`, accès au seul vault pro) — [documentation](docs/n8n.md) | ✅ |
 | `graphe` | graphe 3D des vaults (titres et liens uniquement), régénéré toutes les 15 min — [documentation](docs/graphe.md) | ✅ |
 | `glances` | mesure des ressources (CPU, mémoire, réseau, températures), API locale — [documentation](docs/glances.md) | ✅ |
@@ -93,6 +94,7 @@ flowchart LR
 | Gatus | [docs/gatus.md](docs/gatus.md) |
 | Sauvegarde | [docs/sauvegarde.md](docs/sauvegarde.md) |
 | Glances | [docs/glances.md](docs/glances.md) |
+| Carte graphique NVIDIA | [docs/nvidia.md](docs/nvidia.md) |
 
 ## Utilisation
 
@@ -143,6 +145,7 @@ ansible-vault edit group_vars/all/vault.yml
     ├── securite/
     ├── tailscale/
     ├── podman/
+    ├── nvidia/
     ├── n8n/
     ├── syncthing/
     ├── graphe/
