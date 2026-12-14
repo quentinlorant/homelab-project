@@ -10,7 +10,7 @@ Représentation en 3D des vaults Obsidian : chaque note est une sphère, chaque 
 | Générateur | script Python sans dépendance, lancé par un minuteur systemd utilisateur |
 | Fréquence | toutes les 15 minutes, et 2 minutes après le démarrage |
 | Affichage | page statique utilisant la bibliothèque **3d-force-graph** (WebGL) |
-| Serveur web | `nginx:alpine`, Podman **rootless**, réseau de l'hôte, service généré par **Quadlet** ; sert aussi les pages veille, supervision, sauvegardes et ressources |
+| Serveur web | `nginx:alpine`, Podman **rootless**, réseau de l'hôte, service généré par **Quadlet** ; sert aussi le journal de veille et les pages supervision, sauvegardes et ressources |
 | Accès | `http://homelab-project:8090` (réseau local et Tailscale) |
 | Données exportées | titres, dossiers, tags et liens — **jamais le contenu des notes** |
 
@@ -120,9 +120,9 @@ La page `ressources.html` dessine en vagues (courbes lissées, aires en dégrad�
 
 Un second minuteur (`supervision-export.timer`) exporte chaque minute l'état de Gatus (`/api/v1/endpoints/statuses`) vers `data/supervision.json`. La page `supervision.html` l'affiche dans le style du tableau de bord : synthèse, barres d'historique par contrôle, temps de réponse, conditions en échec. Homepage l'intègre dans l'onglet Supervision.
 
-### Panneau de veille
+### Journal de veille
 
-Le générateur exporte aussi les dernières notes du dossier `Veille/` du vault pro (`data/veille.json` : titres, chemins et dates de modification, sans contenu). La page `veille.html` les affiche, et Homepage l'intègre. Chaque titre ouvre la note dans Obsidian (`obsidian://open`). Réglages : variable `graphe_veille` (vault, dossier, nombre de notes).
+La page `journal.html` affiche « Le Home-Dino », le journal produit par n8n. Le serveur web monte en lecture seule le dossier public de la veille (`graphe_journal_dir`, `/srv/containers/veille/public`) sous `/journal-data/` : éditions toujours relues (`no-store`), images gardées une semaine par le navigateur. Détails : [docs/veille.md](veille.md).
 
 ## Exploitation
 

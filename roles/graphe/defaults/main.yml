@@ -16,11 +16,8 @@ graphe_vaults:
   - id: knight
     label: Vault Knight
 
-# Dernières notes de veille affichées dans Homepage (veille.html)
-graphe_veille:
-  vault: pro
-  dossier: Veille
-  nombre: 8
+# Journal de veille « Le Home-Dino » : éditions écrites par n8n (rôle n8n), servies en lecture seule
+graphe_journal_dir: "{{ homelab_data_root }}/containers/veille/public"
 
 # Relais Glances (mesures autorisées pour la page Ressources)
 graphe_glances_port: 61208

@@ -1,0 +1,10 @@
+{{ {
+  "ollama": {"url": n8n_veille_ollama_url, "modele": n8n_veille_modele, "contexte": n8n_veille_contexte},
+  "flux": n8n_veille_flux,
+  "categories": n8n_veille_categories,
+  "environnement": n8n_veille_environnement,
+  "seuil_breve": n8n_veille_seuil_breve,
+  "retention_jours": n8n_veille_retention_jours,
+  "journal_url": n8n_veille_journal_url,
+  "ntfy": {"url": n8n_veille_ntfy_url, "sujet": vault_ntfy_topic}
+} | to_nice_json(indent=2, ensure_ascii=False) }}

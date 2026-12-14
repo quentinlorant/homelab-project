@@ -1,6 +1,6 @@
 # {{ ansible_managed }}
 [Unit]
-Description=Pages du tableau de bord - serveur web (graphe, veille, supervision, ressources)
+Description=Pages du tableau de bord - serveur web (graphe, journal de veille, supervision, ressources)
 
 [Container]
 ContainerName=graphe
@@ -12,6 +12,8 @@ Network=host
 # Pages et données en lecture seule : le serveur web ne peut rien modifier
 Volume={{ graphe_www_dir }}:/usr/share/nginx/html:ro
 Volume={{ graphe_data_dir }}/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+# Éditions et images du journal de veille, écrites par n8n
+Volume={{ graphe_journal_dir }}:/usr/share/nginx/html/journal-data:ro
 
 Environment=TZ={{ homelab_timezone }}
 

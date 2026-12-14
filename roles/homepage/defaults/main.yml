@@ -31,7 +31,7 @@ homepage_graphe_url: "http://{{ homelab_hostname }}:8090"
 homepage_obsidian_vault: pro
 
 # Pages servies par le rôle graphe et intégrées dans Homepage
-homepage_pages_integrees: [index.html, veille.html, supervision.html, ressources.html, sauvegardes.html]
+homepage_pages_integrees: [index.html, journal.html, supervision.html, ressources.html, sauvegardes.html]
 
 # Page Ressources : interface réseau et sonde de température affichées
 homepage_net_iface: "{{ ansible_facts['default_ipv4']['interface'] }}"

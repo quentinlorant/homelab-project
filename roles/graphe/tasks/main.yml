@@ -22,6 +22,8 @@
     - "{{ graphe_data_dir }}"
     - "{{ graphe_www_dir }}"
     - "{{ graphe_www_dir }}/data"
+    - "{{ graphe_www_dir }}/journal-data"
+    - "{{ graphe_journal_dir }}"
     - "{{ graphe_home }}/.local"
     - "{{ graphe_home }}/.local/lib"
     - "{{ graphe_home }}/.local/lib/vault-graph"
@@ -37,7 +39,7 @@
     group: "{{ graphe_user }}"
     mode: "0755"
 
-- name: Installer les pages (graphe, veille, sauvegardes, supervision, ressources)
+- name: Installer les pages (graphe, journal, sauvegardes, supervision, ressources)
   ansible.builtin.copy:
     src: "{{ item }}"
     dest: "{{ graphe_www_dir }}/{{ item }}"
@@ -46,10 +48,18 @@
     mode: "0644"
   loop:
     - index.html
-    - veille.html
+    - journal.html
     - sauvegardes.html
     - supervision.html
     - ressources.html
+
+- name: Retirer l'ancien panneau de veille (notes du vault pro)
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - "{{ graphe_www_dir }}/veille.html"
+    - "{{ graphe_www_dir }}/data/veille.json"
 
 - name: Déployer les services et minuteurs (graphe, supervision)
   ansible.builtin.template:

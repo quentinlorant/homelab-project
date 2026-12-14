@@ -18,6 +18,54 @@
     group: "{{ n8n_user }}"
     mode: "0750"
 
+# --- Veille ---
+- name: Créer les dossiers de la veille
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ n8n_user }}"
+    group: "{{ n8n_user }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "{{ n8n_veille_dir }}", mode: "0755" }
+    - { path: "{{ n8n_veille_dir }}/config", mode: "0700" }
+    - { path: "{{ n8n_veille_dir }}/public", mode: "0755" }
+    - { path: "{{ n8n_veille_dir }}/public/editions", mode: "0755" }
+    - { path: "{{ n8n_veille_dir }}/public/images", mode: "0755" }
+    - { path: "{{ n8n_home }}/.config/systemd", mode: "0755" }
+    - { path: "{{ n8n_home }}/.config/systemd/user", mode: "0755" }
+
+- name: Déployer la configuration de la veille (flux, notation, Ollama, ntfy)
+  ansible.builtin.template:
+    src: veille.json.j2
+    dest: "{{ n8n_veille_dir }}/config/veille.json"
+    owner: "{{ n8n_user }}"
+    group: "{{ n8n_user }}"
+    mode: "0600"
+
+- name: Déployer la purge des éditions de plus de {{ n8n_veille_retention_jours }} jours
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ n8n_home }}/.config/systemd/user/{{ item }}"
+    owner: "{{ n8n_user }}"
+    group: "{{ n8n_user }}"
+    mode: "0644"
+  loop:
+    - veille-purge.service
+    - veille-purge.timer
+
+- name: Activer la purge quotidienne
+  ansible.builtin.systemd_service:
+    name: veille-purge.timer
+    scope: user
+    enabled: true
+    state: started
+    daemon_reload: true
+  become: true
+  become_user: "{{ n8n_user }}"
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ n8n_uid }}"
+
 # --- Image ---
 - name: Vérifier si l'image n8n est déjà présente
   ansible.builtin.command: "podman image exists {{ n8n_image }}"

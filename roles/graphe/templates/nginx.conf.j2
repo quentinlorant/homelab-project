@@ -19,6 +19,15 @@ server {
         add_header Cache-Control "no-store";
     }
 
+    # Journal de veille : éditions toujours relues, images conservées par le navigateur
+    location /journal-data/editions/ {
+        add_header Cache-Control "no-store";
+    }
+
+    location /journal-data/images/ {
+        add_header Cache-Control "public, max-age=604800";
+    }
+
     # Relais en lecture seule vers Glances : uniquement les mesures utiles aux pages
     location ~ ^/glances/api/(4|5)/({{ graphe_glances_plugins | join('|') }})(/history(/[0-9]+)?)?$ {
         limit_except GET { deny all; }

@@ -6,8 +6,7 @@ n'apparaît jamais dans les fichiers produits.
 
 Usage :
     vault_graph.py --vaults-root /srv/vaults --output /srv/containers/graphe/www/data \
-                   --vault "pro:Vault pro" --vault "knight:Vault Knight" \
-                   --recent "pro:Veille:8"
+                   --vault "pro:Vault pro" --vault "knight:Vault Knight"
 """
 
 import argparse
@@ -161,25 +160,6 @@ def build_graph(vault_dir):
     }
 
 
-def recent_notes(vault_dir, folder, limit):
-    """Dernières notes d'un dossier, par date de modification (titres uniquement)."""
-    folder_dir = os.path.join(vault_dir, folder)
-    if not os.path.isdir(folder_dir):
-        return []
-    items = []
-    for note_id, path in collect_notes(folder_dir).items():
-        modified = os.path.getmtime(path)
-        items.append({"title": posixpath.basename(note_id),
-                      "path": f"{folder}/{note_id}",
-                      "modified": datetime.fromtimestamp(modified, timezone.utc)
-                      .isoformat(timespec="seconds"),
-                      "_sort": modified})
-    items.sort(key=lambda item: item["_sort"], reverse=True)
-    for item in items:
-        del item["_sort"]
-    return items[:limit]
-
-
 def write_json(data, path):
     """Écriture atomique : la page ne lit jamais un fichier à moitié écrit."""
     directory = os.path.dirname(path)
@@ -196,8 +176,6 @@ def main():
     parser.add_argument("--output", required=True)
     parser.add_argument("--vault", action="append", required=True,
                         help="identifiant:libellé, ex. pro:Vault pro")
-    parser.add_argument("--recent", default=None,
-                        help="vault:dossier:nombre, ex. pro:Veille:8 (dernières notes)")
     args = parser.parse_args()
 
     os.makedirs(args.output, exist_ok=True)
@@ -218,13 +196,6 @@ def main():
         print(f"{vault_id} : {index[-1]['notes']} notes, {index[-1]['links']} liens")
     write_json({"generated": generated, "vaults": index},
                os.path.join(args.output, "index.json"))
-
-    if args.recent:
-        vault_id, folder, limit = args.recent.split(":")
-        items = recent_notes(os.path.join(args.vaults_root, vault_id), folder, int(limit))
-        write_json({"generated": generated, "vault": vault_id, "folder": folder, "items": items},
-                   os.path.join(args.output, "veille.json"))
-        print(f"veille : {len(items)} notes récentes dans {vault_id}/{folder}")
 
 
 if __name__ == "__main__":

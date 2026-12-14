@@ -11,3 +11,45 @@ n8n_url: "http://{{ homelab_hostname }}:{{ n8n_port }}"
 # Données persistantes (disque de données)
 n8n_data_dir: "{{ homelab_data_root }}/containers/n8n"
 
+
+# --- Veille : journal « Le Home-Dino » ---
+# Seul dossier partagé avec n8n. public/ est servi en lecture seule par le rôle graphe ;
+# config/ contient des secrets (sujet ntfy) et n'est jamais publié.
+n8n_veille_dir: "{{ homelab_data_root }}/containers/veille"
+n8n_veille_retention_jours: 14
+
+# Adresse du journal (lien ouvert par la notification ntfy)
+n8n_veille_journal_url: "http://{{ homelab_hostname }}:8090/journal.html"
+
+# Ollama, joint depuis le conteneur n8n (voir docs/ollama.md)
+n8n_veille_ollama_url: "http://host.containers.internal:11434"
+n8n_veille_modele: ministral-3:8b
+n8n_veille_contexte: 8192
+
+# Flux suivis : les 7 rubriques « Actualités » d'IT-Connect
+n8n_veille_flux:
+  - { source: IT-Connect, rubrique: Actu Cybersécurité, url: "https://www.it-connect.fr/actualites/actu-securite/feed/" }
+  - { source: IT-Connect, rubrique: Logiciel – OS, url: "https://www.it-connect.fr/actualites/actu-logiciel-os/feed/" }
+  - { source: IT-Connect, rubrique: Entreprise, url: "https://www.it-connect.fr/actualites/entreprise/feed/" }
+  - { source: IT-Connect, rubrique: Matériel, url: "https://www.it-connect.fr/actualites/actu-materiel/feed/" }
+  - { source: IT-Connect, rubrique: Web, url: "https://www.it-connect.fr/actualites/actu-internet/feed/" }
+  - { source: IT-Connect, rubrique: Réseaux sociaux, url: "https://www.it-connect.fr/actualites/reseaux-sociaux-actualites/feed/" }
+  - { source: IT-Connect, rubrique: Mobile, url: "https://www.it-connect.fr/actualites/actu-mobile/feed/" }
+
+# Notation : poids de chaque catégorie (1 à 5), multiplié par l'intérêt de l'article (1 à 5)
+n8n_veille_categories:
+  Sécurité: 5
+  Réseau: 4
+  Linux & auto-hébergement: 4
+  Cloud & sauvegarde: 3
+  IA & outils: 3
+  Actu IT générale: 2
+
+# Environnement de référence : sert à juger la pertinence d'un article
+n8n_veille_environnement: [Fortinet, Veeam, Ubuntu, Debian, Arch Linux, Podman, Ansible, Tailscale, n8n, Ollama, AWS, Linux]
+
+# Articles dont le score est inférieur ou égal à ce seuil : affichés en brèves, en fin de journal
+n8n_veille_seuil_breve: 4
+
+# Notification de midi (le sujet est celui de Gatus : vault_ntfy_topic)
+n8n_veille_ntfy_url: https://ntfy.sh

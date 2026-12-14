@@ -1,6 +1,6 @@
 # Ollama
 
-Moteur de modèles de langage exécutés en local, sur la carte graphique du serveur. Il fournit une API utilisée par n8n (résumés de la veille, mise en forme des notes de Knight) et par Obsidian (recherche par le sens dans les notes). Aucune donnée ne quitte le serveur.
+Moteur de modèles de langage exécutés en local, sur la carte graphique du serveur. Il fournit une API utilisée par n8n (analyse, notation et résumés du journal de veille) et par Obsidian (recherche par le sens dans les notes). Aucune donnée ne quitte le serveur.
 
 ## En bref
 
@@ -23,7 +23,7 @@ Moteur de modèles de langage exécutés en local, sur la carte graphique du ser
 ```mermaid
 flowchart LR
     subgraph SRV["Serveur homelab-project"]
-        N8N["n8n<br/>veille, notes Knight"]
+        N8N["n8n<br/>journal de veille"]
         subgraph CTR["Conteneur Ollama"]
             API["API<br/>port 11434"]
             RED["ministral-3:8b<br/>rédaction"]
@@ -75,7 +75,7 @@ flowchart LR
 
 - **Modèles dimensionnés pour 8 Go de mémoire graphique** : un modèle de 7 à 9 milliards de paramètres, quantifié sur 4 bits, tient entièrement dans la carte et reste rapide. Au-delà, une partie du modèle passe en mémoire vive et la vitesse chute fortement.
 - **Ministral 3 8B pour la rédaction** : modèle de Mistral AI, entraîné sur un corpus riche en français, sous licence Apache 2.0. La priorité retenue est la qualité du français.
-- **Un seul modèle pour la veille et Knight** : la différence entre les deux usages tient aux consignes données dans n8n, pas au modèle. Un seul téléchargement, une seule empreinte mémoire.
+- **Un seul modèle de rédaction** : analyse des articles, édito du jour et édito de la semaine utilisent le même modèle ; seules les consignes changent. Un seul téléchargement, une seule empreinte mémoire.
 - **Qwen3 Embedding 0.6B pour la recherche** : multilingue, léger (639 Mo) et meilleur que `bge-m3` sur les jeux de test de recherche. Il peut cohabiter avec le modèle de rédaction dans la carte.
 - **Pas d'interface de discussion** : Homepage reste la seule interface du homelab. Ollama n'expose qu'une API.
 - **Accès restreint au serveur et à Tailscale** : Ollama écoute sur toutes les interfaces (`Network=host`), mais le pare-feu refuse les connexions entrantes par défaut. Seule l'interface Tailscale est ouverte (rôle `tailscale`), et aucune règle n'ouvre le port 11434 au réseau local.
@@ -134,7 +134,7 @@ nvidia-smi
 
 ### Utilisation depuis n8n
 
-Dans n8n, créer un identifiant **Ollama** avec l'adresse `http://host.containers.internal:11434`, puis utiliser les nœuds *Ollama Chat Model* ou *Embeddings Ollama*.
+Dans n8n, créer un identifiant **Ollama** avec l'adresse `http://host.containers.internal:11434`, puis utiliser les nœuds *Ollama Chat Model* ou *Embeddings Ollama*. Les workflows du journal de veille appellent directement l'API (`/api/chat`, avec un schéma JSON imposé à la réponse), par un nœud *HTTP Request* : aucun identifiant n'est nécessaire.
 
 ### Utilisation depuis Obsidian
 
@@ -172,7 +172,6 @@ Le chargement du modèle dans la carte graphique prend quelques secondes. Les ap
 
 ## Évolutions prévues
 
-- Workflow de veille dans n8n : résumé des articles en français (dépôt `n8n-workflow`).
 - Recherche par le sens dans les vaults Obsidian.
 - Mise en forme des notes de séance de Knight.
 - Tuile dédiée dans Homepage : modèles chargés, mémoire graphique utilisée.

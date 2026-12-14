@@ -12,13 +12,16 @@ PublishPort={{ n8n_port }}:5678
 # les fichiers créés dans les volumes appartiennent à {{ n8n_user }}.
 UserNS=keep-id:uid=1000,gid=1000
 
-# Seul volume : ses propres données. Aucun vault Obsidian n'est accessible.
+# Volumes : ses propres données et le dossier de la veille. Aucun vault Obsidian n'est accessible.
 Volume={{ n8n_data_dir }}:/home/node/.n8n
+Volume={{ n8n_veille_dir }}:/veille
 
 Environment=TZ={{ homelab_timezone }}
 Environment=GENERIC_TIMEZONE={{ homelab_timezone }}
 Environment=WEBHOOK_URL={{ n8n_url }}/
 Environment=N8N_DIAGNOSTICS_ENABLED=false
+# Depuis n8n 2.0, les nœuds de fichiers sont limités à ~/.n8n-files : on autorise uniquement la veille
+Environment=N8N_RESTRICT_FILE_ACCESS_TO=/veille
 # Accès en HTTP tant que le reverse proxy HTTPS n'est pas en place
 Environment=N8N_SECURE_COOKIE=false
 

@@ -1,6 +1,6 @@
 # n8n
 
-Plateforme d'automatisation auto-hébergée (édition Community), utilisée notamment pour la veille technique. Ce document décrit **le déploiement et l'exploitation** du service ; les workflows eux-mêmes sont versionnés dans un dépôt séparé, `n8n-workflow`.
+Plateforme d'automatisation auto-hébergée (édition Community), utilisée notamment pour le journal de veille « Le Home-Dino » ([docs/veille.md](veille.md)). Ce document décrit **le déploiement et l'exploitation** du service ; les workflows eux-mêmes sont versionnés dans un dépôt séparé, `n8n-workflow`.
 
 ## En bref
 
@@ -11,6 +11,7 @@ Plateforme d'automatisation auto-hébergée (édition Community), utilisée nota
 | Exécution | Podman **rootless** (utilisateur `ninetol`), service systemd généré par **Quadlet** |
 | Accès | `http://homelab-project:5678` (réseau local et Tailscale) |
 | Données | `/srv/containers/n8n` (disque de données) |
+| Veille | `/srv/containers/veille` monté sur `/veille` : seul dossier partagé |
 | Vaults Obsidian | aucun accès |
 | Mise à jour | automatique, via `podman-auto-update.timer` |
 
@@ -28,6 +29,8 @@ flowchart LR
         CTR["Conteneur n8n<br/>Podman rootless"]
         AUP["podman-auto-update.timer"]
         DAT[("/srv/containers/n8n<br/>base, clé, réglages")]
+        VEI[("/srv/containers/veille<br/>configuration, éditions, images")]
+        PUR["veille-purge.timer<br/>éditions de plus de 14 jours"]
     end
 
     HUB["Docker Hub<br/>n8nio/n8n"]
@@ -39,13 +42,15 @@ flowchart LR
     HUB -- "image" --> CTR
     AUP -- "nouvelle image ?<br/>redémarrage" --> CTR
     CTR <--> DAT
+    CTR <--> VEI
+    PUR -- "supprime" --> VEI
     NAV -- "port 5678" --> CTR
 ```
 
 1. **Ansible** se connecte au serveur en SSH, s'authentifie auprès de Docker Hub, télécharge l'image et dépose le fichier **Quadlet** `n8n.container` dans `~/.config/containers/systemd/`.
 2. **systemd** (session utilisateur de `ninetol`) transforme ce fichier en service `n8n.service`.
 3. Le service lance le **conteneur rootless** et le relance en cas d'arrêt. Grâce au *lingering*, il démarre avec la machine, sans session ouverte.
-4. Le conteneur lit et écrit uniquement dans **ses données** (`/srv/containers/n8n`). Les vaults Obsidian ne lui sont pas accessibles.
+4. Le conteneur lit et écrit uniquement dans **ses données** (`/srv/containers/n8n`) et dans le **dossier de la veille** (`/srv/containers/veille`, vu sous `/veille`). Les vaults Obsidian ne lui sont pas accessibles. Un minuteur supprime chaque nuit les éditions de plus de 14 jours.
 5. Chaque jour, **`podman-auto-update`** vérifie si une nouvelle image est publiée et redémarre le conteneur si besoin.
 6. L'interface est accessible depuis un **navigateur**, sur le réseau local ou via Tailscale.
 
@@ -60,7 +65,7 @@ flowchart LR
 | **podman-auto-update** | mise à jour automatique de l'image |
 | **Docker Hub** | registre d'où provient l'image officielle |
 | **UFW** | ouverture du port 5678 au seul réseau local |
-| **Ansible** | déploiement reproductible de l'ensemble |
+| **Ansible** | déploiement reproductible, configuration de la veille |
 
 ## Choix techniques
 
@@ -68,6 +73,9 @@ flowchart LR
 - **Quadlet plutôt que `podman run` ou compose** : la définition du conteneur est un fichier déclaratif transformé en unité systemd native (redémarrage, dépendances, journalisation via journald).
 - **`UserNS=keep-id:uid=1000,gid=1000`** : l'utilisateur interne `node` (UID 1000) est projeté sur `ninetol`. Les fichiers créés dans les volumes appartiennent à l'utilisateur de l'hôte, ce qui simplifie les permissions et les sauvegardes.
 - **Aucun accès aux vaults Obsidian** : le vault pro est une base de connaissances tenue à la main, le vault knight est réservé au jeu de rôle. n8n n'en monte aucun.
+- **Un seul dossier partagé, `/veille`** : `N8N_RESTRICT_FILE_ACCESS_TO=/veille` limite les nœuds de fichiers à ce dossier (depuis n8n 2.0, ils sont limités par défaut à `~/.n8n-files`).
+- **Configuration de la veille déposée par Ansible** (`/veille/config/veille.json`, droits `0600`) : flux suivis, poids des catégories, modèle Ollama, sujet ntfy. Les workflows la lisent au démarrage : ils ne contiennent aucun secret et peuvent être publiés tels quels dans `n8n-workflow`.
+- **Purge par un minuteur systemd** plutôt que par n8n : depuis n8n 2.0, le nœud *Execute Command* est désactivé, et aucun nœud natif ne supprime de fichier.
 - **Image téléchargée par Ansible avant le démarrage** : un échec de téléchargement remonte clairement dans le playbook au lieu de provoquer une boucle de redémarrages.
 - **Authentification Docker Hub** (rôle `podman`, identifiants dans ansible-vault) : évite la limite de téléchargements anonymes.
 - **`N8N_SECURE_COOKIE=false`** : nécessaire tant que l'accès se fait en HTTP. À retirer lors de la mise en place du reverse proxy HTTPS.
@@ -83,6 +91,15 @@ Définies dans [`roles/n8n/defaults/main.yml`](../roles/n8n/defaults/main.yml), 
 | `n8n_port` | `5678` | port publié sur l'hôte |
 | `n8n_url` | `http://<hostname>:5678` | URL publique (webhooks) |
 | `n8n_data_dir` | `/srv/containers/n8n` | données persistantes |
+| `n8n_veille_dir` | `/srv/containers/veille` | dossier partagé avec n8n (configuration, éditions, images) |
+| `n8n_veille_flux` | 7 rubriques « Actualités » d'IT-Connect | flux RSS suivis (source, rubrique, adresse) |
+| `n8n_veille_categories` | Sécurité 5, Réseau 4… | poids de chaque catégorie dans la notation |
+| `n8n_veille_environnement` | Fortinet, Veeam, Ubuntu… | produits de référence pour juger la pertinence |
+| `n8n_veille_seuil_breve` | `4` | score au-dessous duquel un article passe en brève |
+| `n8n_veille_retention_jours` | `14` | durée de conservation des éditions et images |
+| `n8n_veille_modele` | `ministral-3:8b` | modèle Ollama de rédaction |
+| `n8n_veille_journal_url` | `http://<hostname>:8090/journal.html` | lien ouvert par la notification |
+| `n8n_veille_ntfy_url` | `https://ntfy.sh` | serveur ntfy (sujet : `vault_ntfy_topic`) |
 
 ## Déploiement
 
@@ -118,6 +135,11 @@ systemctl --user list-timers podman-auto-update.timer
 
 # Shell dans le conteneur
 podman exec -it n8n sh
+
+# Veille : configuration, éditions produites, purge
+sudo cat /srv/containers/veille/config/veille.json
+ls -lt /srv/containers/veille/public/editions | head
+systemctl --user list-timers veille-purge.timer
 ```
 
 ## Sauvegarde et restauration
@@ -137,7 +159,16 @@ systemctl --user start n8n
 
 Restauration : redéployer avec Ansible, arrêter le service, restaurer le dossier, redémarrer.
 
-## Export des workflows
+## Import et export des workflows
+
+Les workflows du journal sont importés depuis le dépôt `n8n-workflow` :
+
+```bash
+scp workflows/*.json homelab-project:/srv/containers/n8n/
+ssh homelab-project 'for f in /srv/containers/n8n/*.json; do podman exec n8n n8n import:workflow --input=/home/node/.n8n/$(basename "$f"); done'
+```
+
+Puis, dans l'interface, ouvrir chaque workflow et cliquer sur **Publish** : depuis n8n 2.0, ce bouton remplace l'interrupteur *Active*, et un workflow non publié ne se déclenche jamais seul.
 
 Les workflows sont exportés au format JSON pour être versionnés dans le dépôt `n8n-workflow` :
 
@@ -156,6 +187,9 @@ Docker Hub limite les téléchargements anonymes par adresse IP. Renseigner `vau
 **Le service ne démarre pas**
 `journalctl --user -u n8n -n 50` affiche la cause (téléchargement, permissions, option invalide).
 
+**`The file "/veille/…" is not writable`**
+Le dossier n'est pas autorisé pour les nœuds de fichiers : vérifier `systemctl --user cat n8n | grep RESTRICT`, puis redéployer le rôle.
+
 **Page inaccessible depuis le réseau local**
 Vérifier la règle de pare-feu : `sudo ufw status | grep 5678`.
 
@@ -163,4 +197,4 @@ Vérifier la règle de pare-feu : `sudo ufw status | grep 5678`.
 
 - Reverse proxy **Caddy** avec certificat HTTPS et nom de domaine, puis suppression de `N8N_SECURE_COOKIE=false`.
 - Sauvegarde automatique avec **restic** vers un disque externe.
-- Tuile et supervision dans **Homepage** et **Gatus**.
+- Nouvelles sources pour le journal de veille (CERT-FR, éditeurs, flux communautaires).

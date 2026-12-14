@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Le Home-Dino</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600;6..72,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --fond: #0F1217; --carte: #171B22; --carte-2: #14171D; --vide: #222833; --trait: #2A303A;
+    --texte: #E8EAED; --texte-2: #C4CAD3; --texte-3: #9AA3AF; --accent: #A9C4FF;
+    --serif: Newsreader, Georgia, serif; --sans: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--fond); color: var(--texte); font: 15px/1.55 var(--sans); }
+  body.apercu { background: transparent; }
+  a { color: inherit; text-decoration: none; }
+  a:hover .titre-article { color: var(--accent); }
+  a:focus-visible, button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .page { max-width: 1232px; margin: 0 auto; padding: 28px 24px 40px; display: flex; flex-direction: column; gap: 26px; }
+
+  /* En-tête */
+  .entete { display: flex; flex-direction: column; gap: 12px; border-bottom: 1px solid var(--trait); padding-bottom: 16px; }
+  .ligne-haut { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; font-size: 13px; color: var(--texte-3); }
+  .archives { display: flex; align-items: center; gap: 8px; }
+  select { background: var(--carte); color: var(--texte); border: 1px solid var(--trait); border-radius: 8px; padding: 8px 10px; font: inherit; min-height: 40px; }
+  .ligne-titre { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px; }
+  .sur-titre { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); margin-bottom: 6px; }
+  h1 { margin: 0; font: 700 64px/1 var(--serif); letter-spacing: -.02em; }
+  .entete.compacte h1 { font-size: 28px; }
+  .compteurs { display: flex; gap: 22px; font-size: 13px; color: var(--texte-3); }
+  .compteurs strong { color: var(--texte); font-size: 20px; font-weight: 600; margin-right: 4px; }
+  .compteurs .alerte strong { color: #FF8A66; }
+
+  /* Blocs de la une */
+  .edito { display: flex; gap: 20px; align-items: flex-start; background: var(--carte); border: 1px solid var(--trait); border-radius: 14px; padding: 20px 24px; }
+  .etiquette { flex: none; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); padding-top: 3px; }
+  .edito p { margin: 0; font: 19px/1.5 var(--serif); color: #D5D9DF; white-space: pre-line; }
+  .failles { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 28px; background: #1F1714; border: 1px solid #4A2A20; border-radius: 14px; padding: 14px 24px; }
+  .failles .etiquette { color: #FF8A66; padding: 0; }
+  .failles a { display: flex; align-items: baseline; gap: 10px; min-height: 28px; font-weight: 600; }
+  .failles a span { font-size: 12px; font-weight: 400; color: #C9B2AA; }
+
+  /* Articles */
+  .grille { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 24px; }
+  .article { display: flex; flex-direction: column; background: var(--carte); border: 1px solid var(--trait); border-radius: 16px; overflow: hidden; }
+  .grille > div > .article { flex: 1; min-width: 0; }
+  .article.horizontal { flex-direction: row; flex-wrap: wrap; }
+  .article.horizontal.miroir { flex-direction: row-reverse; }
+  .image { display: block; width: 100%; background: var(--vide); object-fit: cover; aspect-ratio: 2 / 1; }
+  .principal .image { aspect-ratio: 21 / 9; }
+  .horizontal .image { flex: 1 1 480px; width: auto; min-width: 0; min-height: 320px; aspect-ratio: auto; }
+  .corps { display: flex; flex-direction: column; gap: 11px; padding: 22px 28px 26px; }
+  .horizontal .corps { flex: 1 1 420px; justify-content: center; padding: 30px 36px; }
+  .badges { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; }
+  .pastille { border-radius: 999px; padding: 4px 11px; background: var(--vide); color: #D5D9DF; }
+  .score { font-weight: 600; }
+  .s-critique { background: #3A1E17; color: #FF8A66; }
+  .s-eleve { background: #3A2E14; color: #F5C25A; }
+  .s-moyen { background: #1A2740; color: var(--accent); }
+  .s-faible { background: #23272E; color: #B4BBC5; }
+  .provenance { font-size: 12px; color: var(--texte-3); }
+  .titre-article { margin: 0; font: 600 26px/1.18 var(--serif); }
+  .resume { margin: 0; font-size: 15px; line-height: 1.6; color: var(--texte-2); }
+  .pourquoi { margin: 0; font-size: 13px; color: var(--texte-3); border-top: 1px solid var(--trait); padding-top: 12px; }
+  .principal .titre-article { font-size: 46px; line-height: 1.1; max-width: 1040px; }
+  .principal .resume { font-size: 17px; line-height: 1.65; max-width: 960px; }
+  .principal .corps { padding: 26px 40px 34px; gap: 14px; }
+  .grand .titre-article { font-size: 32px; }
+
+  /* Brèves */
+  .breves { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; }
+  .breve { display: flex; gap: 16px; align-items: flex-start; background: var(--carte-2); border: 1px solid var(--trait); border-radius: 14px; padding: 16px; }
+  .breve .image { flex: none; width: 112px; height: 84px; border-radius: 10px; }
+  .breve .titre-article { font: 600 16px/1.35 var(--sans); }
+  .breve .resume { font-size: 13px; color: var(--texte-3); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .intertitre { margin: 0; font: 600 13px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+
+  /* Édition du week-end */
+  .edito-semaine { display: flex; flex-direction: column; gap: 16px; background: var(--carte); border: 1px solid var(--trait); border-radius: 16px; padding: 32px 40px; }
+  .edito-semaine h2 { margin: 0; font: 600 36px/1.15 var(--serif); max-width: 980px; }
+  .edito-semaine .colonnes { display: flex; flex-wrap: wrap; gap: 20px 48px; font: 18px/1.6 var(--serif); color: #D5D9DF; }
+  .edito-semaine .colonnes p { margin: 0; flex: 1 1 440px; }
+  .liste-failles { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 4px 32px; }
+  .liste-failles a { display: flex; gap: 14px; align-items: baseline; padding: 8px 0; border-bottom: 1px solid #4A2A20; font-weight: 600; }
+  .liste-failles a span { flex: none; width: 48px; font-size: 12px; font-weight: 400; color: #C9B2AA; }
+  .rang { font: 700 26px var(--serif); color: var(--texte-3); }
+  .compact { flex-direction: row; gap: 18px; align-items: flex-start; padding: 18px; }
+  .compact .image { width: 168px; height: 112px; flex: none; border-radius: 10px; }
+  .compact .corps { padding: 0; gap: 8px; }
+  .compact .titre-article { font-size: 21px; }
+  .chiffres { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 16px; }
+  .chiffre { background: var(--carte); border: 1px solid var(--trait); border-radius: 14px; padding: 18px 20px; display: flex; flex-direction: column; gap: 4px; }
+  .chiffre strong { font-size: 28px; font-weight: 600; }
+  .chiffre span { font-size: 13px; color: var(--texte-3); }
+
+  /* Pagination */
+  .pagination { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px; border-top: 1px solid var(--trait); padding-top: 20px; }
+  .pagination .numeros { display: flex; flex-wrap: wrap; gap: 6px; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  .bouton { min-height: 44px; min-width: 44px; padding: 0 16px; border-radius: 10px; background: var(--carte); border: 1px solid var(--trait); font-weight: 500; }
+  .bouton[aria-current="page"] { background: var(--texte); color: var(--fond); font-weight: 600; }
+  .bouton:disabled { color: #6F7782; cursor: default; }
+  .indication { font-size: 13px; color: var(--texte-3); display: none; }
+
+  .vide { color: var(--texte-3); padding: 60px 0; text-align: center; font-size: 16px; }
+  .plein-ecran { font-size: 13px; color: var(--texte-3); }
+
+  /* Aperçu (tuile de l'accueil de Homepage) */
+  .apercu-liste { list-style: none; margin: 0; padding: 4px 6px; }
+  .apercu-liste li { padding: 7px 4px; border-bottom: 1px solid rgba(255, 255, 255, .07); }
+  .apercu-liste li:last-child { border-bottom: 0; }
+  .apercu-liste a { display: flex; gap: 10px; align-items: baseline; }
+  .apercu-liste .pastille { flex: none; font-size: 11px; padding: 2px 8px; }
+  .apercu-liste .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .apercu-pied { color: #6F7782; font-size: 11px; padding: 4px 10px; }
+
+  @media (max-width: 760px) {
+    .page { padding: 18px 14px 28px; gap: 18px; }
+    h1 { font-size: 42px; }
+    .entete.compacte h1 { font-size: 24px; }
+    .compteurs { gap: 14px; font-size: 12px; }
+    .compteurs strong { font-size: 16px; }
+    .grille { display: flex; flex-direction: column; gap: 18px; }
+    .edito { flex-direction: column; gap: 8px; padding: 16px; }
+    .edito p { font-size: 16px; }
+    .failles { padding: 14px 16px; }
+    .article.horizontal, .article.horizontal.miroir { flex-direction: column; }
+    .horizontal .image { flex: none; width: 100%; min-height: 0; aspect-ratio: 16 / 9; }
+    .corps, .horizontal .corps, .principal .corps { padding: 16px 16px 18px; }
+    .titre-article, .grand .titre-article { font-size: 22px; }
+    .principal .titre-article { font-size: 26px; }
+    .principal .resume, .resume { font-size: 15px; }
+    .edito-semaine { padding: 20px 16px; }
+    .edito-semaine h2 { font-size: 26px; }
+    .compact { flex-direction: column; }
+    .compact .image { width: 100%; height: auto; aspect-ratio: 2 / 1; }
+    .breves { grid-template-columns: 1fr; }
+    .indication { display: inline; }
+    .pagination { flex-wrap: nowrap; }
+    .pagination .numeros, .pagination .libelle, .failles a span { display: none; }
+  }
+</style>
+</head>
+<body>
+<main id="journal" class="page" aria-live="polite"></main>
+<script>
+(() => {
+  "use strict";
+  const DONNEES = "journal-data/";
+  const params = new URLSearchParams(location.search);
+  const modeApercu = params.has("apercu");
+  const racine = document.getElementById("journal");
+  let index = null;
+  let edition = null;
+  let pages = [];
+  let pageCourante = 0;
+
+  // Construction du DOM sans innerHTML : tout le texte vient d'articles publiés sur le web
+  function el(balise, attributs = {}, ...enfants) {
+    const noeud = document.createElement(balise);
+    for (const [cle, valeur] of Object.entries(attributs)) {
+      if (valeur === null || valeur === undefined || valeur === false) continue;
+      if (cle === "class") noeud.className = valeur;
+      else if (cle.startsWith("on")) noeud.addEventListener(cle.slice(2), valeur);
+      else noeud.setAttribute(cle, valeur);
+    }
+    for (const enfant of enfants.flat()) {
+      if (enfant === null || enfant === undefined || enfant === false) continue;
+      noeud.append(enfant instanceof Node ? enfant : document.createTextNode(String(enfant)));
+    }
+    return noeud;
+  }
+
+  const lienSur = (url) => (/^https?:\/\//i.test(url || "") ? url : "#");
+  const dateLongue = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const dateCourte = (iso) => new Date(iso).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" });
+  const niveau = (score) => (score >= 20 ? "s-critique" : score >= 13 ? "s-eleve" : score >= 6 ? "s-moyen" : "s-faible");
+  // Revenir en haut de la page tournée ; dans Homepage sur téléphone, le cadre est aussi haut que
+  // le journal : c'est alors Homepage qui doit remonter jusqu'au début du cadre
+  const haut = () => {
+    window.scrollTo({ top: 0 });
+    if (window.parent !== window) window.parent.postMessage({ type: "homelab-haut" }, "*");
+  };
+  const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? "s" : ""}`;
+
+  async function lireJson(chemin) {
+    const reponse = await fetch(DONNEES + chemin, { cache: "no-store" });
+    if (!reponse.ok) throw new Error(`${chemin} : ${reponse.status}`);
+    return reponse.json();
+  }
+
+  // --- Éléments d'un article ---
+  function image(article, classe = "image") {
+    if (!article.image) return null;
+    const img = el("img", { class: classe, src: DONNEES + article.image, alt: "", loading: "lazy" });
+    img.addEventListener("error", () => img.remove());
+    return img;
+  }
+
+  function badges(article) {
+    return el("div", { class: "badges" },
+      el("span", { class: `pastille score ${niveau(article.score)}` }, `Score ${article.score} · ${article.poids} × ${article.interet}`),
+      el("span", { class: "pastille" }, article.categorie));
+  }
+
+  function provenance(article) {
+    return el("span", { class: "provenance" }, [article.source, article.rubrique, dateCourte(article.publie)].filter(Boolean).join(" · "));
+  }
+
+  function carte(article, variante = "") {
+    const principal = variante.includes("principal");
+    return el("a", { class: `article ${variante}`, href: lienSur(article.url), target: "_blank", rel: "noopener" },
+      image(article),
+      el("div", { class: "corps" },
+        badges(article),
+        provenance(article),
+        el(principal ? "h2" : "h3", { class: "titre-article" }, article.titre),
+        el("p", { class: "resume" }, article.resume),
+        principal && article.justification ? el("p", { class: "pourquoi" }, `Pourquoi ${article.interet}/5 : ${article.justification}`) : null));
+  }
+
+  function breve(article) {
+    return el("a", { class: "breve", href: lienSur(article.url), target: "_blank", rel: "noopener" },
+      image(article),
+      el("div", { class: "corps", style: "padding: 0; gap: 6px; min-width: 0" },
+        el("div", { class: "badges" },
+          el("span", { class: `pastille score ${niveau(article.score)}` }, `Score ${article.score}`),
+          el("span", { class: "provenance" }, `${article.categorie} · ${article.rubrique}`)),
+        el("h3", { class: "titre-article" }, article.titre),
+        el("p", { class: "resume" }, article.resume)));
+  }
+
+  // --- Mises en page : la une, puis rotation image à gauche / miroir / format de la une ---
+  function miseEnPageUne(articles) {
+    const [a, b, c] = articles;
+    return el("div", { class: "grille" },
+      a && el("div", { style: "grid-column: span 12; display: flex" }, carte(a, "principal")),
+      b && el("div", { style: `grid-column: span ${c ? 6 : 12}; display: flex` }, carte(b)),
+      c && el("div", { style: "grid-column: span 6; display: flex" }, carte(c)));
+  }
+
+  function miseEnPageLaterale(articles, miroir) {
+    const [a, b, c] = articles;
+    const bas = [
+      b && el("div", { style: `grid-column: span ${c ? 7 : 12}; display: flex${miroir ? "; order: 2" : ""}` }, carte(b)),
+      c && el("div", { style: "grid-column: span 5; display: flex" }, carte(c)),
+    ];
+    return el("div", { class: "grille" },
+      a && el("div", { style: "grid-column: span 12; display: flex" }, carte(a, `horizontal grand${miroir ? " miroir" : ""}`)),
+      bas);
+  }
+
+  function decouper(ed) {
+    const seuil = ed.seuil_breve ?? 4;
+    const principaux = ed.articles.filter((a) => a.score > seuil);
+    const faibles = ed.articles.filter((a) => a.score <= seuil);
+    const resultat = [];
+    for (let i = 0; i < principaux.length; i += 3) {
+      const lot = principaux.slice(i, i + 3);
+      const n = resultat.length;
+      const forme = n === 0 ? "une" : ["laterale", "miroir", "une"][(n - 1) % 3];
+      resultat.push({ forme, articles: lot });
+    }
+    for (let i = 0; i < faibles.length; i += 8) resultat.push({ forme: "breves", articles: faibles.slice(i, i + 8) });
+    if (!resultat.length) resultat.push({ forme: "une", articles: [] });
+    return resultat;
+  }
+
+  // --- En-tête et archives ---
+  function selecteurArchives() {
+    const select = el("select", { id: "edition", onchange: (e) => charger(e.target.value) },
+      index.editions.map((e) => el("option", { value: e.id, selected: edition && e.id === edition.id ? "selected" : null },
+        e.type === "weekend" ? `Week-end du ${dateCourte(`${e.date}T12:00:00`)}` : `${dateCourte(`${e.date}T12:00:00`)} · n°${e.numero}`)));
+    return el("div", { class: "archives" }, el("label", { for: "edition" }, "Archives"), select);
+  }
+
+  function entete(ed, complet) {
+    const hebdo = ed.type === "weekend";
+    const ligne = hebdo
+      ? `Édition du week-end · semaine du ${dateCourte(`${ed.semaine.debut}T12:00:00`)} au ${dateCourte(`${ed.semaine.fin}T12:00:00`)}`
+      : `Édition n°${ed.numero} · ${dateLongue(ed.date)}`;
+    if (!complet) {
+      return el("header", { class: "entete compacte" },
+        el("div", { class: "ligne-titre" }, el("h1", {}, "Le Home-Dino"),
+          el("span", { class: "plein-ecran" }, `${ligne} · page ${pageCourante + 1} sur ${pages.length}`)));
+    }
+    const compteurs = el("div", { class: "compteurs" },
+      el("span", {}, el("strong", {}, ed.stats.articles), ed.stats.articles > 1 ? "articles" : "article"),
+      el("span", { class: "alerte" }, el("strong", {}, ed.stats.failles), ed.stats.failles > 1 ? "failles critiques" : "faille critique"),
+      hebdo ? el("span", {}, el("strong", {}, ed.stats.editions), ed.stats.editions > 1 ? "éditions" : "édition")
+            : el("span", {}, el("strong", {}, pages.length), pages.length > 1 ? "pages" : "page"));
+    return el("header", { class: "entete" },
+      el("div", { class: "ligne-haut" }, el("span", {}, ligne), selecteurArchives()),
+      el("div", { class: "ligne-titre" },
+        el("div", {}, hebdo ? el("div", { class: "sur-titre" }, "Le résumé de la semaine") : null, el("h1", {}, "Le Home-Dino")),
+        compteurs));
+  }
+
+  function pagination() {
+    if (pages.length < 2) return null;
+    const aller = (n) => () => { pageCourante = n; afficher(); haut(); };
+    return el("nav", { class: "pagination", "aria-label": "Pages" },
+      el("button", { class: "bouton", disabled: pageCourante === 0 ? "disabled" : null, onclick: aller(pageCourante - 1), "aria-label": "Page précédente" }, "← ", el("span", { class: "libelle" }, "Page précédente")),
+      el("span", { class: "indication" }, `Page ${pageCourante + 1} sur ${pages.length} · glisser pour tourner`),
+      el("div", { class: "numeros" }, pages.map((_, n) =>
+        el("button", { class: "bouton", "aria-current": n === pageCourante ? "page" : null, onclick: aller(n) }, n + 1))),
+      el("button", { class: "bouton", disabled: pageCourante === pages.length - 1 ? "disabled" : null, onclick: aller(pageCourante + 1), "aria-label": "Page suivante" }, el("span", { class: "libelle" }, "Page suivante"), " →"));
+  }
+
+  // --- Affichage ---
+  function afficherQuotidienne(ed) {
+    const page = pages[pageCourante];
+    const blocs = [entete(ed, pageCourante === 0)];
+    if (pageCourante === 0) {
+      if (ed.edito) blocs.push(el("section", { class: "edito" }, el("span", { class: "etiquette" }, "Édito"), el("p", {}, ed.edito)));
+      const failles = ed.articles.filter((a) => a.faille_critique);
+      if (failles.length) {
+        blocs.push(el("aside", { class: "failles" }, el("span", { class: "etiquette" }, "Failles critiques du jour"),
+          failles.map((a) => el("a", { href: lienSur(a.url), target: "_blank", rel: "noopener" }, a.titre, el("span", {}, `Score ${a.score}`)))));
+      }
+    }
+    if (!ed.articles.length) blocs.push(el("p", { class: "vide" }, "Aucun article dans cette édition."));
+    else if (page.forme === "breves") blocs.push(el("h2", { class: "intertitre" }, "En bref"), el("div", { class: "breves" }, page.articles.map(breve)));
+    else if (page.forme === "une") blocs.push(miseEnPageUne(page.articles));
+    else blocs.push(miseEnPageLaterale(page.articles, page.forme === "miroir"));
+    blocs.push(pagination());
+    racine.replaceChildren(...blocs.filter(Boolean));
+  }
+
+  function afficherHebdo(ed) {
+    const paragraphes = (ed.edito || "").split(/\n\s*\n/).filter(Boolean);
+    const [premier, ...suivants] = ed.top5;
+    const blocs = [
+      entete(ed, true),
+      ed.edito ? el("section", { class: "edito-semaine" },
+        el("span", { class: "etiquette" }, "Édito de la semaine"),
+        ed.titre ? el("h2", {}, ed.titre) : null,
+        el("div", { class: "colonnes" }, paragraphes.map((p) => el("p", {}, p)))) : null,
+      ed.failles.length ? el("aside", { class: "failles", style: "flex-direction: column; align-items: stretch; padding: 22px 28px" },
+        el("span", { class: "etiquette" }, "Les failles critiques de la semaine"),
+        el("div", { class: "liste-failles" }, ed.failles.map((f) =>
+          el("a", { href: lienSur(f.url), target: "_blank", rel: "noopener" }, el("span", {}, dateCourte(`${f.date}T12:00:00`)), f.titre)))) : null,
+      premier ? el("div", {}, el("div", { class: "sur-titre" }, "Le top 5 de la semaine"),
+        el("div", { class: "provenance" }, "Les cinq meilleurs scores, toutes éditions confondues.")) : null,
+      premier ? el("div", { class: "grille" },
+        el("div", { style: "grid-column: span 12; display: flex" }, carte(premier, "horizontal grand")),
+        suivants.map((a, i) => el("div", { style: "grid-column: span 6; display: flex" },
+          el("a", { class: "article compact", href: lienSur(a.url), target: "_blank", rel: "noopener", style: "flex: 1" },
+            image(a),
+            el("div", { class: "corps" },
+              el("div", { class: "badges" }, el("span", { class: "rang" }, i + 2),
+                el("span", { class: `pastille score ${niveau(a.score)}` }, `Score ${a.score}`),
+                el("span", { class: "provenance" }, `${a.categorie} · ${a.rubrique}`)),
+              el("h3", { class: "titre-article" }, a.titre)))))) : null,
+      el("section", { style: "display: flex; flex-direction: column; gap: 16px; border-top: 1px solid var(--trait); padding-top: 24px" },
+        el("span", { class: "sur-titre" }, "La semaine en chiffres"),
+        el("div", { class: "chiffres" }, ed.chiffres.map((c) => el("div", { class: "chiffre" }, el("strong", {}, c.articles), el("span", {}, c.nom))))),
+    ];
+    racine.replaceChildren(...blocs.filter(Boolean));
+  }
+
+  function afficher() {
+    if (edition.type === "weekend") afficherHebdo(edition);
+    else afficherQuotidienne(edition);
+  }
+
+  function afficherApercu(ed) {
+    document.body.classList.add("apercu");
+    racine.className = "";
+    const articles = ed.type === "weekend" ? ed.top5 : ed.articles;
+    const titre = ed.type === "weekend" ? "Édition du week-end" : `N°${ed.numero} · ${dateLongue(ed.date)}`;
+    racine.replaceChildren(
+      el("ul", { class: "apercu-liste" }, articles.slice(0, 5).map((a) =>
+        el("li", {}, el("a", { href: lienSur(a.url), target: "_blank", rel: "noopener", title: a.titre },
+          el("span", { class: `pastille ${niveau(a.score)}` }, a.score), el("span", { class: "t" }, a.titre))))),
+      el("div", { class: "apercu-pied" }, `${titre} · ${pluriel(ed.stats.articles, "article")}`));
+  }
+
+  async function charger(id) {
+    try {
+      edition = await lireJson(`editions/${id}.json`);
+    } catch (e) {
+      racine.replaceChildren(el("p", { class: "vide" }, "Cette édition n'est plus disponible."));
+      return;
+    }
+    pages = edition.type === "weekend" ? [{ forme: "hebdo" }] : decouper(edition);
+    pageCourante = 0;
+    if (modeApercu) afficherApercu(edition); else afficher();
+  }
+
+  // Tourner les pages : glisser sur téléphone, flèches du clavier sur ordinateur
+  let departX = null;
+  racine.addEventListener("touchstart", (e) => { departX = e.touches[0].clientX; }, { passive: true });
+  racine.addEventListener("touchend", (e) => {
+    if (departX === null || modeApercu) return;
+    const ecart = e.changedTouches[0].clientX - departX;
+    departX = null;
+    if (Math.abs(ecart) < 70) return;
+    const cible = pageCourante + (ecart < 0 ? 1 : -1);
+    if (cible >= 0 && cible < pages.length) { pageCourante = cible; afficher(); haut(); }
+  });
+  document.addEventListener("keydown", (e) => {
+    if (modeApercu || !edition || e.target.closest("select")) return;
+    const cible = pageCourante + (e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0);
+    if (cible !== pageCourante && cible >= 0 && cible < pages.length) { pageCourante = cible; afficher(); }
+  });
+
+  (async () => {
+    try {
+      index = await lireJson("editions/index.json");
+    } catch (e) {
+      index = { editions: [] };
+    }
+    if (!index.editions.length) {
+      racine.replaceChildren(modeApercu
+        ? el("div", { class: "apercu-pied" }, "Aucune édition pour le moment.")
+        : el("p", { class: "vide" }, "Aucune édition pour le moment. La première paraîtra le prochain jour ouvré à 7 h."));
+      if (modeApercu) document.body.classList.add("apercu");
+      return;
+    }
+    const demandee = params.get("edition");
+    const choisie = index.editions.find((e) => e.id === demandee) ?? index.editions[0];
+    await charger(choisie.id);
+  })();
+})();
+</script>
+<script>
+// Hauteur du contenu, transmise à Homepage : sur téléphone, le cadre s'agrandit
+// et la page défile normalement au lieu d'un défilement dans le cadre.
+(() => {
+  if (window.parent === window) return;
+  let derniere = 0;
+  const envoyer = () => {
+    const h = Math.ceil(Math.max(document.documentElement.scrollHeight, document.body.scrollHeight));
+    if (h === derniere) return;
+    derniere = h;
+    window.parent.postMessage({ type: "homelab-hauteur", hauteur: h }, "*");
+  };
+  new ResizeObserver(envoyer).observe(document.body);
+  window.addEventListener("load", envoyer);
+  setInterval(envoyer, 2000);
+})();
+</script>
+</body>
+</html>

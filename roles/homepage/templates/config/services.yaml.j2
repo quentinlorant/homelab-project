@@ -45,14 +45,14 @@
           allowScrolling: no
 
 - Veille:
-    - Dernières notes:
-        icon: mdi-rss
-        href: {{ homepage_graphe_url }}/veille.html?obsidian={{ homepage_obsidian_vault }}
-        description: Dossier Veille du vault pro
+    - Le Home-Dino:
+        icon: mdi-newspaper-variant-outline
+        href: {{ homepage_graphe_url }}/journal.html
+        description: Journal de veille du jour
         widget:
           type: iframe
-          name: veille-apercu
-          src: {{ homepage_graphe_url }}/veille.html?obsidian={{ homepage_obsidian_vault }}&v={{ homepage_version_pages['veille.html'] }}
+          name: journal-apercu
+          src: {{ homepage_graphe_url }}/journal.html?apercu=1&v={{ homepage_version_pages['journal.html'] }}
           classes: h-60 sm:h-60 md:h-60 lg:h-60 xl:h-60 2xl:h-72
 
 - Accès:
@@ -121,14 +121,15 @@
           classes: h-60 sm:h-60 md:h-60 lg:h-60 xl:h-60 2xl:h-72
 
 # ===================== Veille =====================
-- Notes de veille:
-    - Veille technique:
-        icon: mdi-rss
-        description: Notes écrites par n8n dans le dossier Veille
+- Le Home-Dino:
+    - Journal de veille:
+        icon: mdi-newspaper-variant-outline
+        href: {{ homepage_graphe_url }}/journal.html
+        description: Édition du jour, archives sur 14 jours
         widget:
           type: iframe
-          name: veille-grande
-          src: {{ homepage_graphe_url }}/veille.html?obsidian={{ homepage_obsidian_vault }}&grand=1&v={{ homepage_version_pages['veille.html'] }}
+          name: journal
+          src: {{ homepage_graphe_url }}/journal.html?grand=1&v={{ homepage_version_pages['journal.html'] }}
           classes: h-60 sm:h-60 md:h-60 lg:h-60 xl:h-60 2xl:h-72
 
 # ===================== Graphe =====================

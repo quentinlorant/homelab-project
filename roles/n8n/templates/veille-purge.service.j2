@@ -1,0 +1,9 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Veille : suppression des éditions et images de plus de {{ n8n_veille_retention_jours }} jours
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/find {{ n8n_veille_dir }}/public/editions -name '20*.json' -mtime +{{ n8n_veille_retention_jours }} -delete
+ExecStart=/usr/bin/find {{ n8n_veille_dir }}/public/images -type f -mtime +{{ n8n_veille_retention_jours }} -delete
+Nice=10
