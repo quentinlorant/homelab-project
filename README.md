@@ -6,7 +6,7 @@ Infrastructure as Code de mon homelab personnel : un mini-PC sous **Ubuntu Serve
 
 | Composant | Détail |
 |---|---|
-| Machine | Lenovo ThinkCentre neo Ultra |
+| Machine | Lenovo |
 | Carte graphique | NVIDIA GeForce RTX 4060, 8 Go |
 | RAM | 16 Go DDR5 (1 slot libre) |
 | Système | NVMe 512 Go — Ubuntu Server 26.04 LTS (LVM) |
