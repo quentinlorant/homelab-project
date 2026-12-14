@@ -1,0 +1,8 @@
+---
+glances_user: "{{ homelab_admin_user }}"
+
+glances_image: docker.io/nicolargo/glances:latest
+glances_port: 61208
+
+# API accessible uniquement depuis le serveur (Homepage l'interroge sur 127.0.0.1)
+glances_bind: 127.0.0.1

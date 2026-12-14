@@ -17,13 +17,35 @@ homepage_allowed_hosts:
 homepage_title: Homelab
 homepage_theme: dark
 homepage_color: slate
-# URL d'une image de fond (vide = aucune)
-homepage_background: ""
+# Image de fond : fichier de roles/homepage/files servi sous /images/ (vide = aucune)
+homepage_background: /images/fond.svg
+homepage_card_blur: xl
 
 # Météo (Open-Meteo, sans clé d'API)
 homepage_weather_label: Chambéry
 homepage_weather_latitude: 45.5646
 homepage_weather_longitude: 5.9178
 
+# Intégrations (pages servies par le rôle graphe)
+homepage_graphe_url: "http://{{ homelab_hostname }}:8090"
+homepage_obsidian_vault: pro
+
+# Pages servies par le rôle graphe et intégrées dans Homepage
+homepage_pages_integrees: [index.html, veille.html, supervision.html, ressources.html, sauvegardes.html]
+
+# Page Ressources : interface réseau et sonde de température affichées
+homepage_net_iface: "{{ ansible_facts['default_ipv4']['interface'] }}"
+homepage_sensor: Package id 0
+
+# Icônes des onglets (jeu d'icônes Tabler)
+homepage_onglets_icones:
+  Accueil: ti-home
+  Supervision: ti-heartbeat
+  Ressources: ti-chart-area-line
+  Sauvegardes: ti-database-export
+  Veille: ti-news
+  Graphe: ti-affiliate
+
 # Liens rapides
 homepage_github_user: quentinlorant
+homepage_box_url: "http://{{ ansible_facts['default_ipv4']['gateway'] }}"

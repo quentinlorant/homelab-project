@@ -1,0 +1,25 @@
+// {{ ansible_managed }}
+// Ajoute une icône Tabler devant le nom de chaque onglet.
+(() => {
+  const ICONES = {
+{% for onglet, icone in homepage_onglets_icones.items() %}
+    {{ onglet | to_json }}: {{ icone | to_json }},
+{% endfor %}
+  };
+
+  function decorer() {
+    document.querySelectorAll("button, a").forEach((element) => {
+      if (element.dataset.ongletIcone || element.children.length > 0) return;
+      const icone = ICONES[element.textContent.trim()];
+      if (!icone) return;
+      const i = document.createElement("i");
+      i.className = `ti ${icone} onglet-icone`;
+      i.setAttribute("aria-hidden", "true");
+      element.prepend(i);
+      element.dataset.ongletIcone = "1";
+    });
+  }
+
+  decorer();
+  new MutationObserver(decorer).observe(document.body, { childList: true, subtree: true });
+})();

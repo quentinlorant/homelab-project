@@ -1,0 +1,29 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Glances - mesure des ressources du serveur
+
+[Container]
+ContainerName=glances
+Image={{ glances_image }}
+AutoUpdate=registry
+
+# Réseau et processus de l'hôte : mesure des interfaces et de la charge réelles
+Network=host
+PodmanArgs=--pid=host
+
+# Disque de données, en lecture seule, pour son occupation (/ est vu via le stockage des conteneurs)
+Volume={{ homelab_data_root }}:{{ homelab_data_root }}:ro
+Volume=/etc/os-release:/etc/os-release:ro
+
+# Serveur d'API seul (sans interface web), à l'écoute du serveur uniquement
+# Valeur entre guillemets : sans eux, Quadlet découpe la variable aux espaces
+Environment="GLANCES_OPT=-w --disable-webui -B {{ glances_bind }} -p {{ glances_port }}"
+Environment=TZ={{ homelab_timezone }}
+
+[Service]
+Restart=always
+RestartSec=30
+TimeoutStartSec=900
+
+[Install]
+WantedBy=default.target

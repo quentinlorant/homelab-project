@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Supervision</title>
+<style>
+  html, body { margin: 0; background: transparent; color: #e6e8ec; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  body { padding: 6px; box-sizing: border-box; }
+  .cartes { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-bottom: 16px; }
+  .carte { background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.09); border-radius: 10px; padding: 10px 12px; }
+  .libelle { color: #9aa1ad; font-size: 12px; }
+  .valeur { font-size: 22px; font-weight: 600; margin-top: 2px; }
+  .ok { color: #5dcaa5; } .ko { color: #f09595; }
+  h2 { font-size: 13px; font-weight: 600; color: #c9ced8; margin: 14px 0 6px; }
+  .ligne { display: grid; grid-template-columns: 16px minmax(120px, 220px) 1fr 70px; gap: 12px; align-items: center; padding: 8px 4px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+  .ligne:last-child { border-bottom: 0; }
+  .point { width: 10px; height: 10px; border-radius: 50%; }
+  .nom small { display: block; color: #9aa1ad; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .barres { display: flex; gap: 3px; justify-content: flex-end; overflow: hidden; }
+  .barres span { flex: 0 0 6px; height: 20px; border-radius: 2px; }
+  .temps { text-align: right; color: #9aa1ad; font-size: 12px; font-variant-numeric: tabular-nums; }
+  .pied { color: #6f7682; font-size: 11px; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="cartes">
+  <div class="carte"><div class="libelle">En ligne</div><div id="enligne" class="valeur ok">—</div></div>
+  <div class="carte"><div class="libelle">En panne</div><div id="panne" class="valeur">—</div></div>
+  <div class="carte"><div class="libelle">Disponibilité récente</div><div id="dispo" class="valeur">—</div></div>
+  <div class="carte"><div class="libelle">Temps de réponse moyen</div><div id="moyen" class="valeur">—</div></div>
+</div>
+<div id="groupes"></div>
+<div id="pied" class="pied"></div>
+<script>
+(() => {
+  const VERT = "#1D9E75", ROUGE = "#E24B4A", GRIS = "rgba(255,255,255,0.10)", BARRES = 30;
+  const $ = (id) => document.getElementById(id);
+  const ms = (ns) => Math.round((ns || 0) / 1e6);
+
+  async function charger() {
+    let points;
+    try {
+      const r = await fetch("data/supervision.json", { cache: "no-store" });
+      if (!r.ok) throw new Error(r.status);
+      points = await r.json();
+    } catch (e) {
+      $("pied").textContent = "Données de supervision indisponibles.";
+      return;
+    }
+
+    let enLigne = 0, total = 0, succes = 0, mesures = 0, cumul = 0;
+    const groupes = new Map();
+    points.forEach((p) => {
+      const resultats = p.results || [];
+      const dernier = resultats[resultats.length - 1];
+      if (dernier && dernier.success) enLigne++;
+      resultats.forEach((r) => { total++; if (r.success) succes++; mesures++; cumul += ms(r.duration); });
+      const nom = p.group || "Autres";
+      if (!groupes.has(nom)) groupes.set(nom, []);
+      groupes.get(nom).push(p);
+    });
+
+    $("enligne").textContent = `${enLigne} / ${points.length}`;
+    const pannes = points.length - enLigne;
+    $("panne").textContent = pannes; $("panne").className = `valeur ${pannes ? "ko" : ""}`;
+    $("dispo").textContent = total ? `${(100 * succes / total).toFixed(1).replace(".", ",")} %` : "—";
+    $("moyen").textContent = mesures ? `${Math.round(cumul / mesures)} ms` : "—";
+
+    const conteneur = $("groupes");
+    conteneur.replaceChildren();
+    groupes.forEach((liste, nomGroupe) => {
+      const titre = document.createElement("h2");
+      titre.textContent = nomGroupe;
+      conteneur.append(titre);
+      liste.forEach((p) => {
+        const resultats = (p.results || []).slice(-BARRES);
+        const dernier = resultats[resultats.length - 1];
+        const ligne = document.createElement("div"); ligne.className = "ligne";
+
+        const point = document.createElement("span"); point.className = "point";
+        point.style.background = dernier ? (dernier.success ? VERT : ROUGE) : GRIS;
+
+        const nom = document.createElement("div"); nom.className = "nom";
+        nom.textContent = p.name;
+        const detail = document.createElement("small");
+        detail.textContent = dernier && !dernier.success
+          ? (dernier.conditionResults || []).filter((c) => !c.success).map((c) => c.condition).join(" · ") || "en échec"
+          : `${resultats.filter((r) => r.success).length} / ${resultats.length} contrôles réussis`;
+        nom.append(detail);
+
+        const barres = document.createElement("div"); barres.className = "barres";
+        for (let i = 0; i < BARRES - resultats.length; i++) {
+          const b = document.createElement("span"); b.style.background = GRIS; barres.append(b);
+        }
+        resultats.forEach((r) => {
+          const b = document.createElement("span");
+          b.style.background = r.success ? VERT : ROUGE;
+          b.title = `${new Date(r.timestamp).toLocaleString("fr-FR")} · ${ms(r.duration)} ms`;
+          barres.append(b);
+        });
+
+        const temps = document.createElement("div"); temps.className = "temps";
+        temps.textContent = dernier ? `${ms(dernier.duration)} ms` : "—";
+
+        ligne.append(point, nom, barres, temps);
+        conteneur.append(ligne);
+      });
+    });
+    $("pied").textContent = `Mis à jour : ${new Date().toLocaleTimeString("fr-FR")} · source : Gatus`;
+  }
+
+  charger();
+  setInterval(charger, 60 * 1000);
+})();
+</script>
+</body>
+</html>

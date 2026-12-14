@@ -28,6 +28,9 @@ sauvegarde_garder_quotidiennes: 7
 sauvegarde_garder_hebdomadaires: 4
 sauvegarde_garder_mensuelles: 12
 
+# État publié pour l'onglet Sauvegardes de Homepage (servi par le rôle graphe)
+sauvegarde_statut_fichier: "{{ homelab_data_root }}/containers/graphe/www/data/sauvegarde.json"
+
 # Notifications ntfy (le sujet est celui de Gatus : vault_ntfy_topic)
 sauvegarde_ntfy_url: https://ntfy.sh
 sauvegarde_notifier_succes: false

@@ -1,0 +1,21 @@
+/* {{ ansible_managed }} */
+/* Icônes des onglets (ajoutées par custom.js) */
+@import url("https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3/dist/tabler-icons.min.css");
+
+.onglet-icone {
+  font-size: 1.15em;
+  margin-right: 0.45em;
+  vertical-align: -0.15em;
+  opacity: 0.9;
+}
+
+/* Chiffres à largeur fixe : les valeurs rafraîchies (CPU, température…) ne décalent plus la barre du haut */
+body {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Pages intégrées en plein format dans les onglets dédiés (paramètre grand=1) */
+iframe[src*="grand=1"] {
+  height: 72vh !important;
+  min-height: 480px;
+}

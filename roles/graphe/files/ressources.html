@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ressources</title>
+<style>
+  html, body { margin: 0; background: transparent; color: #e6e8ec; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  body { padding: 6px; box-sizing: border-box; }
+  .grille { display: grid; grid-template-columns: repeat(auto-fit, minmax(520px, 1fr)); gap: 12px; }
+  .carte { background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.09); border-radius: 12px; padding: 12px 14px 8px; }
+  .entete { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .titre { color: #c9ced8; font-size: 13px; }
+  .valeur { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .valeur small { font-size: 13px; font-weight: 400; color: #9aa1ad; margin-left: 4px; }
+  .minmax { color: #9aa1ad; font-size: 11px; font-variant-numeric: tabular-nums; }
+  canvas { width: 100%; height: 170px; display: block; margin-top: 6px; }
+  .legende { display: flex; gap: 14px; font-size: 11px; color: #9aa1ad; margin-top: 2px; }
+  .legende i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+  .disque { margin: 10px 0 6px; }
+  .disque .ligne { display: flex; justify-content: space-between; font-size: 12px; color: #c9ced8; }
+  .jauge { height: 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.08); overflow: hidden; margin-top: 5px; }
+  .jauge div { height: 100%; border-radius: 4px; }
+  .inactif { color: #9aa1ad; font-size: 13px; padding: 24px 0; text-align: center; }
+  .pied { color: #6f7682; font-size: 11px; margin-top: 10px; display: flex; align-items: center; gap: 6px; }
+  .direct { width: 7px; height: 7px; border-radius: 50%; background: #5dcaa5; animation: pulse 2s ease-in-out infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+</style>
+</head>
+<body>
+<div class="grille" id="grille"></div>
+<div class="pied"><span class="direct"></span><span id="pied"></span></div>
+<script>
+(() => {
+  const params = new URLSearchParams(location.search);
+  const API = "glances/api/5";
+  const IFACE = params.get("iface") || "eno1";
+  const SONDE = params.get("sensor") || "Package id 0";
+  const INTERVALLE = 2000;                                        // ms entre deux mesures
+  const FENETRE = (Number(params.get("fenetre")) || 90) * 1000;   // fenêtre affichée : 90 s par défaut
+  const TRANCHE = FENETRE / 30;                                   // 30 tranches moyennées sur la largeur
+
+  const grille = document.getElementById("grille");
+  const $ = (tag, cls, texte) => { const e = document.createElement(tag); if (cls) e.className = cls; if (texte != null) e.textContent = texte; return e; };
+  const debit = (o) => { const b = o * 8; const u = ["bit/s", "kbit/s", "Mbit/s", "Gbit/s"]; let i = 0, v = b; while (v >= 1000 && i < 3) { v /= 1000; i++; } return `${v.toFixed(v < 10 && i ? 1 : 0).replace(".", ",")} ${u[i]}`; };
+  const octets = (o) => { const u = ["o", "Ko", "Mo", "Go", "To"]; let i = 0, v = o; while (v >= 1024 && i < 4) { v /= 1024; i++; } return `${v.toFixed(i > 2 ? 1 : 0).replace(".", ",")} ${u[i]}`; };
+  const pct = (v) => `${Math.round(v)}`;
+
+  // ---------- Graphique en vagues ----------
+  class Vague {
+    constructor(titre, unite, series, options = {}) {
+      this.series = series.map((s) => ({ ...s, points: [] }));
+      this.unite = unite; this.format = options.format || pct;
+      this.plancher = options.plancher;   // hauteur minimale de l'échelle (mode automatique)
+      this.zoom = options.zoom;           // marge autour des valeurs (mode zoom), bornée par options.bornes
+      this.bornes = options.bornes;
+      this.echelle = null;                // échelle affichée, rapprochée progressivement de la cible
+      this.carte = $("div", "carte");
+      const entete = $("div", "entete");
+      entete.append($("div", "titre", titre));
+      this.valeur = $("div", "valeur", "—");
+      entete.append(this.valeur);
+      this.minmax = $("div", "minmax", " ");
+      this.canvas = $("canvas");
+      this.carte.append(entete, this.minmax, this.canvas);
+      if (this.series.length > 1) {
+        const legende = $("div", "legende");
+        this.series.forEach((s) => { const l = $("span"); const p = $("i"); p.style.background = s.couleur; l.append(p, document.createTextNode(s.nom)); legende.append(l); });
+        this.carte.append(legende);
+      }
+      grille.append(this.carte);
+    }
+    ajouter(t, valeurs) {
+      this.series.forEach((s, i) => { if (valeurs[i] != null && isFinite(valeurs[i])) s.points.push([t, valeurs[i]]); });
+      const limite = Date.now() - FENETRE;
+      this.series.forEach((s) => { while (s.points.length && s.points[0][0] < limite) s.points.shift(); });
+    }
+    // Moyenne par tranches de temps alignées sur l'horloge (stables pendant le défilement),
+    // puis moyenne glissante pondérée pour adoucir les pics isolés et les paliers.
+    lisser(points) {
+      const tranches = new Map();
+      points.forEach(([t, v]) => {
+        const k = Math.floor(t / TRANCHE);
+        const e = tranches.get(k) || [0, 0];
+        e[0] += v; e[1] += 1; tranches.set(k, e);
+      });
+      const brut = [...tranches.entries()].sort((a, b) => a[0] - b[0])
+        .map(([k, [somme, n]]) => [(k + 0.5) * TRANCHE, somme / n]);
+      const POIDS = [1, 2, 3, 2, 1];   // moyenne pondérée sur 5 tranches
+      return brut.map(([t], i) => {
+        let somme = 0, total = 0;
+        POIDS.forEach((w, j) => { const p = brut[i + j - 2]; if (p) { somme += p[1] * w; total += w; } });
+        return [t, somme / total];
+      });
+    }
+    dessiner() {
+      const c = this.canvas, dpr = devicePixelRatio || 1;
+      const L = c.clientWidth, H = c.clientHeight;
+      if (!L || !H) return;   // onglet masqué : rien à dessiner
+      // Dimensions arrondies : avec une mise à l'échelle de 125 % ou 150 %, L * dpr n'est pas entier
+      const largeur = Math.round(L * dpr), hauteur = Math.round(H * dpr);
+      if (c.width !== largeur || c.height !== hauteur) { c.width = largeur; c.height = hauteur; }
+      const ctx = c.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, L, H);
+
+      const lisses = this.series.map((s) => this.lisser(s.points));
+      const tous = lisses.flatMap((l) => l.map((p) => p[1]));
+      if (tous.length < 2) return;
+
+      // Fenêtre fixe qui glisse en continu ; décalée d'une tranche pour masquer la tranche en cours
+      const fin = Date.now() - TRANCHE;
+      const debut = fin - FENETRE;
+      const X = (t) => ((t - debut) / FENETRE) * L;
+
+      let bas = 0, haut;
+      if (this.zoom != null) {
+        bas = Math.min(...tous) - this.zoom; haut = Math.max(...tous) + this.zoom;
+        if (this.bornes) { bas = Math.max(this.bornes[0], bas); haut = Math.min(this.bornes[1], haut); }
+      } else {
+        haut = Math.max(this.plancher || 1, Math.max(...tous) * 1.3);
+      }
+      if (!this.echelle) this.echelle = { bas, haut };
+      this.echelle.bas += (bas - this.echelle.bas) * 0.05;
+      this.echelle.haut += (haut - this.echelle.haut) * 0.05;
+      ({ bas, haut } = this.echelle);
+      const Y = (v) => H - 6 - ((v - bas) / (haut - bas || 1)) * (H - 16);
+
+      ctx.strokeStyle = "rgba(255,255,255,0.05)"; ctx.lineWidth = 1;
+      [0.25, 0.5, 0.75].forEach((f) => { ctx.beginPath(); ctx.moveTo(0, H * f); ctx.lineTo(L, H * f); ctx.stroke(); });
+
+      ctx.save();
+      ctx.beginPath(); ctx.rect(0, 0, L, H); ctx.clip();
+      this.series.forEach((s, n) => {
+        const pts = lisses[n].map(([t, v]) => [X(t), Y(v)]);
+        if (pts.length < 2) return;
+        // Spline de Catmull-Rom : la courbe passe par chaque moyenne avec des transitions arrondies
+        const trace = () => {
+          ctx.moveTo(pts[0][0], pts[0][1]);
+          for (let i = 0; i < pts.length - 1; i++) {
+            const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+            ctx.bezierCurveTo(
+              p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6,
+              p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6,
+              p2[0], p2[1]);
+          }
+        };
+        const degrade = ctx.createLinearGradient(0, 0, 0, H);
+        degrade.addColorStop(0, s.couleur + "99");
+        degrade.addColorStop(1, s.couleur + "05");
+        ctx.beginPath(); trace();
+        ctx.lineTo(pts[pts.length - 1][0], H); ctx.lineTo(pts[0][0], H); ctx.closePath();
+        ctx.fillStyle = degrade; ctx.fill();
+        ctx.beginPath(); trace();
+        ctx.strokeStyle = s.couleur; ctx.lineWidth = 2.2; ctx.lineJoin = "round"; ctx.stroke();
+      });
+      ctx.restore();
+
+      const brutes = this.series[0].points.map((p) => p[1]);
+      if (brutes.length && Date.now() - (this.dernierLibelle || 0) > 1000) {
+        this.dernierLibelle = Date.now();
+        this.minmax.textContent = `min ${this.format(Math.min(...brutes))} · max ${this.format(Math.max(...brutes))}${this.unite ? " " + this.unite : ""} · ${FENETRE >= 120000 ? Math.round(FENETRE / 60000) + " min" : FENETRE / 1000 + " s"}`;
+      }
+    }
+    afficher(texte, detail) {
+      this.valeur.replaceChildren(document.createTextNode(texte));
+      if (detail) this.valeur.append($("small", null, detail));
+    }
+  }
+
+  // ---------- Cartes ----------
+  const cpu = new Vague("Processeur", "%", [{ nom: "CPU", couleur: "#378ADD" }], { plancher: 10 });
+  const mem = new Vague("Mémoire", "%", [{ nom: "RAM", couleur: "#7F77DD" }], { zoom: 3, bornes: [0, 100] });
+  const net = new Vague(`Réseau (${IFACE})`, "", [
+    { nom: "Entrant", couleur: "#1D9E75" }, { nom: "Sortant", couleur: "#EF9F27" }], { format: debit, plancher: 2048 });
+  const temp = new Vague("Température du processeur", "°C", [{ nom: "Temp", couleur: "#D85A30" }], { zoom: 3, format: (v) => `${Math.round(v)}` });
+
+  const vagues = { cpu, mem, net, temp };
+  let precedent = null;
+  const CLE = "ressources-historique-v3";
+  function restaurer() {
+    try {
+      const sauve = JSON.parse(localStorage.getItem(CLE) || "{}");
+      Object.entries(vagues).forEach(([nom, v]) => (sauve[nom] || []).forEach((pts, i) => { if (v.series[i]) v.series[i].points = pts.filter((p) => p[0] > Date.now() - FENETRE); }));
+    } catch (e) { /* stockage indisponible : on repart de zéro */ }
+  }
+  function memoriser() {
+    try {
+      const sauve = {};
+      Object.entries(vagues).forEach(([nom, v]) => { if (nom !== "gpu") sauve[nom] = v.series.map((x) => x.points); });
+      localStorage.setItem(CLE, JSON.stringify(sauve));
+    } catch (e) { /* ignoré */ }
+  }
+
+  const carteGpu = $("div", "carte");
+  carteGpu.append($("div", "titre", "Carte graphique"), $("div", "inactif", "Disponible après l'installation du pilote NVIDIA."));
+  grille.append(carteGpu);
+  let gpu = null;
+
+  const carteDisques = $("div", "carte");
+  carteDisques.append($("div", "titre", "Disques"));
+  const listeDisques = $("div");
+  carteDisques.append(listeDisques);
+  grille.append(carteDisques);
+
+  // ---------- Données ----------
+  async function lire(chemin) {
+    const r = await fetch(`${API}/${chemin}`, { cache: "no-store" });
+    if (!r.ok) throw new Error(`${chemin} : ${r.status}`);
+    return r.json();
+  }
+
+  // Glances 5 enveloppe les listes dans {"data": [...]}, Glances 4 renvoie la liste directement
+  const liste = (x) => (Array.isArray(x) ? x : x && Array.isArray(x.data) ? x.data : []);
+
+  function majDisques(fs) {
+    listeDisques.replaceChildren();
+    const nomDisque = (d) => (d.mnt_point === "/srv" ? "Données (/srv)" : d.mnt_point === "/" || d.mnt_point.startsWith("/usr") || d.mnt_point.startsWith("/etc") ? "Système (/)" : d.mnt_point);
+    const vus = new Set();
+    liste(fs).filter((d) => d.size > 1e9 && !vus.has(d.device_name) && vus.add(d.device_name))
+      .sort((a, b) => nomDisque(b).localeCompare(nomDisque(a))).forEach((d) => {
+      const bloc = $("div", "disque");
+      const ligne = $("div", "ligne");
+      ligne.append($("span", null, nomDisque(d)), $("span", null, `${octets(d.used)} / ${octets(d.size)} · ${Math.round(d.percent)} %`));
+      const jauge = $("div", "jauge"), barre = $("div");
+      barre.style.width = `${d.percent}%`;
+      barre.style.background = d.percent > 85 ? "#E24B4A" : d.percent > 70 ? "#EF9F27" : "#5DCAA5";
+      jauge.append(barre); bloc.append(ligne, jauge); listeDisques.append(bloc);
+    });
+  }
+
+  async function mesurer() {
+    const t = Date.now();
+    try {
+      let [c, m, n, s, f, g] = await Promise.all([
+        lire("cpu"), lire("mem"), lire("network"), lire("sensors").catch(() => []),
+        lire("fs").catch(() => []), lire("gpu").catch(() => []),
+      ]);
+      cpu.ajouter(t, [c.total]); cpu.afficher(pct(c.total), "%");
+      mem.ajouter(t, [m.percent]); mem.afficher(pct(m.percent), `% · ${octets(m.used)} / ${octets(m.total)}`);
+
+      const i = liste(n).find((x) => x.interface_name === IFACE);
+      if (i && i.bytes_recv_cumul != null) {
+        if (precedent) {
+          const dt = (t - precedent.t) / 1000;
+          const rx = Math.max(0, (i.bytes_recv_cumul - precedent.rx) / dt);
+          const tx = Math.max(0, (i.bytes_sent_cumul - precedent.tx) / dt);
+          net.ajouter(t, [rx, tx]); net.afficher(`↓ ${debit(rx)}`, `↑ ${debit(tx)}`);
+        }
+        precedent = { t, rx: i.bytes_recv_cumul, tx: i.bytes_sent_cumul };
+      }
+      const sonde = liste(s).find((x) => x.label === SONDE);
+      if (sonde) { temp.ajouter(t, [sonde.value]); temp.afficher(`${Math.round(sonde.value)}`, "°C"); }
+      majDisques(f);
+
+      g = liste(g);
+      const nvidia = g.find((x) => /nvidia|geforce|rtx/i.test(x.name || ""));
+      if (nvidia) g = [nvidia];
+      if (g.length) {
+        if (!gpu) { carteGpu.remove(); gpu = new Vague(`GPU · ${(g[0].name || "carte graphique").replace(/^NVIDIA /i, "")}`, "%", [{ nom: "Calcul", couleur: "#97C459" }, { nom: "Mémoire", couleur: "#D4537E" }], { plancher: 10 }); vagues.gpu = gpu; }
+        gpu.ajouter(t, [g[0].proc, g[0].mem]);
+        gpu.afficher(pct(g[0].proc || 0), `% · mém. ${pct(g[0].mem || 0)} %${g[0].temperature != null ? ` · ${g[0].temperature} °C` : ""}`);
+      }
+      document.getElementById("pied").textContent = `En direct · mesures Glances toutes les ${INTERVALLE / 1000} s`;
+    } catch (e) {
+      document.getElementById("pied").textContent = "Mesures indisponibles : vérifier Glances et le relais /glances/.";
+    }
+    memoriser();
+  }
+
+  function animer() {
+    if (!document.hidden) [cpu, mem, net, temp, gpu].forEach((v) => v && v.dessiner());
+    requestAnimationFrame(animer);
+  }
+
+  restaurer();
+  mesurer(); setInterval(mesurer, INTERVALLE);
+  requestAnimationFrame(animer);
+})();
+</script>
+</body>
+</html>

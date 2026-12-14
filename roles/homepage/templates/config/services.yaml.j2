@@ -1,4 +1,17 @@
 # {{ ansible_managed }}
+# ===================== Accueil =====================
+- Supervision:
+    - Gatus:
+        icon: gatus.png
+        href: http://{{ homelab_hostname }}:8080
+        description: Disponibilité des services et alertes
+        siteMonitor: http://127.0.0.1:8080/
+        server: podman
+        container: gatus
+        widget:
+          type: gatus
+          url: http://127.0.0.1:8080
+
 - Services:
     - n8n:
         icon: n8n.png
@@ -18,38 +31,115 @@
         container: syncthing
         showStats: true
 
-    - Graphe des vaults:
+- Base de connaissances:
+    - Graphe du vault pro:
         icon: obsidian.png
-        href: http://{{ homelab_hostname }}:8090
+        href: {{ homepage_graphe_url }}
         description: Notes et liens en 3D
         siteMonitor: http://127.0.0.1:8090/
-        server: podman
-        container: graphe
-        showStats: true
-
-    - Gatus:
-        icon: gatus.png
-        href: http://{{ homelab_hostname }}:8080
-        description: Supervision et alertes
-        siteMonitor: http://127.0.0.1:8080/
-        server: podman
-        container: gatus
         widget:
-          type: gatus
-          url: http://127.0.0.1:8080
+          type: iframe
+          name: graphe-apercu
+          src: {{ homepage_graphe_url }}/?embed=1&transparent=1&vault={{ homepage_obsidian_vault }}&v={{ homepage_version_pages['index.html'] }}
+          classes: h-60 sm:h-60 md:h-60 lg:h-60 xl:h-60 2xl:h-72
+          allowScrolling: no
+
+- Veille:
+    - Dernières notes:
+        icon: mdi-rss
+        href: {{ homepage_graphe_url }}/veille.html?obsidian={{ homepage_obsidian_vault }}
+        description: Dossier Veille du vault pro
+        widget:
+          type: iframe
+          name: veille-apercu
+          src: {{ homepage_graphe_url }}/veille.html?obsidian={{ homepage_obsidian_vault }}&v={{ homepage_version_pages['veille.html'] }}
+          classes: h-60 sm:h-60 md:h-60 lg:h-60 xl:h-60 2xl:h-72
 
 - Accès:
     - Tailscale:
         icon: tailscale.png
         href: https://login.tailscale.com/admin/machines
         description: Réseau privé et appareils
-
+    - Box Internet:
+        icon: mdi-router-wireless
+        href: {{ homepage_box_url }}
+        description: Administration de la box
     - GitHub:
         icon: github.png
         href: https://github.com/{{ homepage_github_user }}/homelab-project
         description: Dépôt Ansible du homelab
-
+    - ntfy:
+        icon: ntfy.png
+        href: https://ntfy.sh/app
+        description: Notifications
     - Docker Hub:
         icon: docker.png
         href: https://hub.docker.com
         description: Registre des images
+    - CERT-FR:
+        icon: mdi-shield-alert-outline
+        href: https://www.cert.ssi.gouv.fr/
+        description: Alertes de sécurité
+    - Mon CV:
+        icon: mdi-card-account-details-outline
+        href: https://{{ homepage_github_user }}.github.io/cv-fr/
+        description: CV en ligne
+
+# ===================== Supervision =====================
+- Statut détaillé:
+    - Supervision:
+        icon: gatus.png
+        href: http://{{ homelab_hostname }}:8080
+        description: Historique et temps de réponse de chaque contrôle (source Gatus)
+        widget:
+          type: iframe
+          name: supervision
+          src: {{ homepage_graphe_url }}/supervision.html?grand=1&v={{ homepage_version_pages['supervision.html'] }}
+          classes: h-60 sm:h-60 md:h-60 lg:h-60 xl:h-60 2xl:h-72
+
+# ===================== Ressources =====================
+- Ressources du serveur:
+    - Ressources:
+        icon: mdi-chart-areaspline
+        description: Processeur, mémoire, bande passante, température, disques (source Glances)
+        widget:
+          type: iframe
+          name: ressources
+          src: {{ homepage_graphe_url }}/ressources.html?grand=1&iface={{ homepage_net_iface | urlencode }}&sensor={{ homepage_sensor | urlencode }}&v={{ homepage_version_pages['ressources.html'] }}
+          classes: h-60 sm:h-60 md:h-60 lg:h-60 xl:h-60 2xl:h-72
+          allowScrolling: no
+
+# ===================== Sauvegardes =====================
+- État des sauvegardes:
+    - Sauvegarde restic:
+        icon: restic.png
+        description: Sauvegarde quotidienne de /srv vers le disque externe
+        widget:
+          type: iframe
+          name: sauvegardes
+          src: {{ homepage_graphe_url }}/sauvegardes.html?grand=1&v={{ homepage_version_pages['sauvegardes.html'] }}
+          classes: h-60 sm:h-60 md:h-60 lg:h-60 xl:h-60 2xl:h-72
+
+# ===================== Veille =====================
+- Notes de veille:
+    - Veille technique:
+        icon: mdi-rss
+        description: Notes écrites par n8n dans le dossier Veille
+        widget:
+          type: iframe
+          name: veille-grande
+          src: {{ homepage_graphe_url }}/veille.html?obsidian={{ homepage_obsidian_vault }}&grand=1&v={{ homepage_version_pages['veille.html'] }}
+          classes: h-60 sm:h-60 md:h-60 lg:h-60 xl:h-60 2xl:h-72
+
+# ===================== Graphe =====================
+- Graphe des vaults:
+    - Graphe 3D:
+        icon: obsidian.png
+        href: {{ homepage_graphe_url }}
+        description: Tous les vaults, recherche et navigation
+        widget:
+          type: iframe
+          name: graphe-grand
+          src: {{ homepage_graphe_url }}/?transparent=1&grand=1&v={{ homepage_version_pages['index.html'] }}
+          classes: h-60 sm:h-60 md:h-60 lg:h-60 xl:h-60 2xl:h-72
+          allowScrolling: no

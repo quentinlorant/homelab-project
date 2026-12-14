@@ -50,6 +50,7 @@ flowchart LR
 5. **restic sauvegarde `/srv`** : seuls les blocs nouveaux ou modifiés sont écrits, compressés et chiffrés.
 6. **La rétention est appliquée** (`forget --prune`) et, le dimanche, l'intégrité du dépôt est vérifiée (`check`).
 7. **Toute erreur** interrompt le script et envoie une notification ntfy prioritaire.
+8. **Un état est publié** à chaque passage (`sauvegarde.json` : résultat, dernière réussite, durée, instantanés récents, taille du dépôt, espace libre). L'onglet Sauvegardes de Homepage l'affiche ; en cas d'échec, les dernières informations connues sont conservées.
 
 ## Outils utilisés
 
@@ -89,6 +90,7 @@ Définies dans [`roles/sauvegarde/defaults/main.yml`](../roles/sauvegarde/defaul
 | `sauvegarde_horaire` | `*-*-* 03:30:00` | heure de passage (`OnCalendar`) |
 | `sauvegarde_garder_*` | 7 / 4 / 12 | rétention quotidienne, hebdomadaire, mensuelle |
 | `sauvegarde_notifier_succes` | `false` | notification également en cas de succès |
+| `sauvegarde_statut_fichier` | `…/graphe/www/data/sauvegarde.json` | état publié pour Homepage |
 | `vault_restic_password` | *(vault)* | mot de passe du dépôt, 20 caractères minimum |
 
 ## Déploiement

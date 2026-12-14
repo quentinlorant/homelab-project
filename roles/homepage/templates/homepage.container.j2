@@ -21,6 +21,7 @@ Environment=HOMEPAGE_ALLOWED_HOSTS={{ homepage_allowed_hosts | join(',') }}
 Environment=TZ={{ homelab_timezone }}
 
 Volume={{ homepage_data_dir }}/config:/app/config
+Volume={{ homepage_data_dir }}/images:/app/public/images
 # Socket API Podman (compatible Docker) : état et statistiques des conteneurs
 Volume=/run/user/{{ homepage_uid }}/podman/podman.sock:/var/run/docker.sock:ro
 # Disque de données, en lecture seule, pour l'indicateur d'occupation

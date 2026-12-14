@@ -78,6 +78,7 @@ flowchart LR
 | `gatus` | supervision et alertes ntfy, configuration déclarative — [documentation](docs/gatus.md) | ✅ |
 | `n8n` | automatisation (Quadlet rootless, données dans `/srv/containers/n8n`, accès au seul vault pro) — [documentation](docs/n8n.md) | ✅ |
 | `graphe` | graphe 3D des vaults (titres et liens uniquement), régénéré toutes les 15 min — [documentation](docs/graphe.md) | ✅ |
+| `glances` | mesure des ressources (CPU, mémoire, réseau, températures), API locale — [documentation](docs/glances.md) | ✅ |
 | `sauvegarde` | restic vers disque externe, rétention, alertes ntfy — [documentation](docs/sauvegarde.md) | 🟡 prêt, en attente du disque |
 | `caddy` | reverse proxy + certificats Let's Encrypt (challenge DNS) | 🔜 |
 
@@ -91,6 +92,7 @@ flowchart LR
 | Graphe des vaults | [docs/graphe.md](docs/graphe.md) |
 | Gatus | [docs/gatus.md](docs/gatus.md) |
 | Sauvegarde | [docs/sauvegarde.md](docs/sauvegarde.md) |
+| Glances | [docs/glances.md](docs/glances.md) |
 
 ## Utilisation
 
@@ -146,6 +148,7 @@ ansible-vault edit group_vars/all/vault.yml
     ├── graphe/
     ├── gatus/
     ├── sauvegarde/
+    ├── glances/
     └── homepage/
 ```
 

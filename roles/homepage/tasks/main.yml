@@ -20,6 +20,30 @@
   loop:
     - "{{ homepage_data_dir }}"
     - "{{ homepage_data_dir }}/config"
+    - "{{ homepage_data_dir }}/images"
+
+- name: Déployer les images (fond d'écran)
+  ansible.builtin.copy:
+    src: fond.svg
+    dest: "{{ homepage_data_dir }}/images/fond.svg"
+    owner: "{{ homepage_user }}"
+    group: "{{ homepage_user }}"
+    mode: "0644"
+
+# Version de chaque page intégrée (empreinte de son contenu) : ajoutée à l'adresse des cadres,
+# elle oblige le navigateur à recharger une page dès qu'elle a changé
+- name: Calculer la version des pages intégrées
+  ansible.builtin.stat:
+    path: "{{ homelab_data_root }}/containers/graphe/www/{{ item }}"
+    checksum_algorithm: sha1
+  loop: "{{ homepage_pages_integrees }}"
+  register: homepage_pages_stat
+
+- name: Mémoriser la version des pages intégrées
+  ansible.builtin.set_fact:
+    homepage_version_pages: >-
+      {{ dict(homepage_pages_stat.results | map(attribute='item')
+         | zip(homepage_pages_stat.results | map(attribute='stat.checksum', default='0') | map('truncate', 8, true, ''))) }}
 
 # Homepage recharge seul ses fichiers de configuration : pas de redémarrage nécessaire
 - name: Déployer la configuration du tableau de bord
@@ -35,6 +59,8 @@
     - widgets.yaml
     - docker.yaml
     - bookmarks.yaml
+    - custom.css
+    - custom.js
 
 # --- Image ---
 - name: Vérifier si l'image Homepage est déjà présente

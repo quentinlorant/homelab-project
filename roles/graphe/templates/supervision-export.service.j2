@@ -1,0 +1,7 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Export de l'état Gatus pour la page de supervision
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'curl -fsS -m 10 {{ graphe_gatus_api }}/api/v1/endpoints/statuses -o {{ graphe_www_dir }}/data/.supervision.tmp && chmod 644 {{ graphe_www_dir }}/data/.supervision.tmp && mv {{ graphe_www_dir }}/data/.supervision.tmp {{ graphe_www_dir }}/data/supervision.json'

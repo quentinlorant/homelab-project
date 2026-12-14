@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <radialGradient id="violet" cx="18%" cy="22%" r="55%">
+      <stop offset="0" stop-color="#5b3fd6" stop-opacity="0.70"/>
+      <stop offset="1" stop-color="#5b3fd6" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="sarcelle" cx="85%" cy="78%" r="55%">
+      <stop offset="0" stop-color="#0f9f9a" stop-opacity="0.60"/>
+      <stop offset="1" stop-color="#0f9f9a" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="bleu" cx="72%" cy="12%" r="45%">
+      <stop offset="0" stop-color="#2563eb" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#2563eb" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="magenta" cx="30%" cy="95%" r="40%">
+      <stop offset="0" stop-color="#b8327a" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#b8327a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="voile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#05070d" stop-opacity="0.15"/>
+      <stop offset="1" stop-color="#05070d" stop-opacity="0.45"/>
+    </linearGradient>
+    <pattern id="grille" width="48" height="48" patternUnits="userSpaceOnUse">
+      <path d="M48 0H0V48" fill="none" stroke="#ffffff" stroke-opacity="0.025" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="1920" height="1080" fill="#0a0d16"/>
+  <rect width="1920" height="1080" fill="url(#violet)"/>
+  <rect width="1920" height="1080" fill="url(#bleu)"/>
+  <rect width="1920" height="1080" fill="url(#sarcelle)"/>
+  <rect width="1920" height="1080" fill="url(#magenta)"/>
+  <rect width="1920" height="1080" fill="url(#grille)"/>
+  <rect width="1920" height="1080" fill="url(#voile)"/>
+</svg>

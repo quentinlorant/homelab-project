@@ -6,7 +6,62 @@ set -Eeuo pipefail
 
 POINT_MONTAGE="{{ sauvegarde_point_montage }}"
 DUMPS="{{ sauvegarde_dossier_dumps }}"
+STATUT="{{ sauvegarde_statut_fichier }}"
 HOTE="$(hostname)"
+DEBUT="$(date +%s)"
+TRAVAIL="$(mktemp -d)"
+trap 'rm -rf "${TRAVAIL}"' EXIT
+
+# Publie l'état de la sauvegarde (lu par l'onglet Sauvegardes) : etat, message
+publier_statut() {
+  ETAT="$1" MESSAGE="$2" DEBUT="${DEBUT}" TRAVAIL="${TRAVAIL}" POINT="${POINT_MONTAGE}" STATUT="${STATUT}" \
+  python3 -I - <<'PYTHON' || true
+import json, os, shutil, tempfile, time
+from datetime import datetime, timezone
+
+def lire(nom, defaut):
+    try:
+        with open(os.path.join(os.environ["TRAVAIL"], nom), encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return defaut
+
+instantanes = sorted(lire("snapshots.json", []), key=lambda s: s.get("time", ""), reverse=True)
+stats = lire("stats.json", {})
+etat = {
+    "etat": os.environ["ETAT"],
+    "message": os.environ["MESSAGE"],
+    "date": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    "duree_s": int(time.time()) - int(os.environ["DEBUT"]),
+    "instantanes": len(instantanes),
+    "recents": [{"date": s.get("time", "")[:19], "id": s.get("short_id", "")} for s in instantanes[:10]],
+    "taille_depot": stats.get("total_size"),
+}
+try:
+    disque = shutil.disk_usage(os.environ["POINT"])
+    etat.update({"disque_total": disque.total, "disque_libre": disque.free})
+except OSError:
+    pass
+precedent = {}
+try:
+    with open(os.environ["STATUT"], encoding="utf-8") as f:
+        precedent = json.load(f)
+except (OSError, ValueError):
+    pass
+if etat["etat"] == "ok":
+    etat["derniere_reussie"] = etat["date"]
+else:
+    etat["derniere_reussie"] = precedent.get("derniere_reussie")
+    if not instantanes:
+        etat.update({k: precedent.get(k) for k in ("instantanes", "recents", "taille_depot") if precedent.get(k)})
+dossier = os.path.dirname(os.environ["STATUT"])
+fd, tmp = tempfile.mkstemp(dir=dossier, prefix=".tmp-", suffix=".json")
+with os.fdopen(fd, "w", encoding="utf-8") as f:
+    json.dump(etat, f, ensure_ascii=False)
+os.chmod(tmp, 0o644)
+os.replace(tmp, os.environ["STATUT"])
+PYTHON
+}
 
 notifier() {
   # priorité, titre, message, tags
@@ -18,6 +73,7 @@ notifier() {
 echec() {
   trap - ERR
   echo "ERREUR : $1" >&2
+  publier_statut "echec" "$1"
   notifier 5 "Sauvegarde en échec sur ${HOTE}" "$1" "warning,floppy_disk"
   exit 1
 }
@@ -70,9 +126,12 @@ if [[ "$(date +%u)" == "7" ]]; then
   restic check
 fi
 
+restic snapshots --tag homelab --json > "${TRAVAIL}/snapshots.json"
+restic stats --mode raw-data --json > "${TRAVAIL}/stats.json"
 LIBRE="$(df -h --output=avail "${POINT_MONTAGE}" | tail -n 1 | tr -d ' ')"
-INSTANTANES="$(restic snapshots --tag homelab --json | python3 -c 'import json,sys; print(len(json.load(sys.stdin)))')"
+INSTANTANES="$(python3 -I -c 'import json,sys; print(len(json.load(open(sys.argv[1]))))' "${TRAVAIL}/snapshots.json")"
 echo "Sauvegarde terminée : ${INSTANTANES} instantanés, ${LIBRE} libres sur le disque."
+publier_statut "ok" "Sauvegarde terminée"
 
 {% if sauvegarde_notifier_succes %}
 notifier 2 "Sauvegarde réussie sur ${HOTE}" "${INSTANTANES} instantanés, ${LIBRE} libres." "white_check_mark,floppy_disk"

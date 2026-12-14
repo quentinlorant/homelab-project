@@ -1,15 +1,17 @@
 # {{ ansible_managed }}
 [Unit]
-Description=Graphe 3D des vaults - serveur web statique
+Description=Pages du tableau de bord - serveur web (graphe, veille, supervision, ressources)
 
 [Container]
 ContainerName=graphe
 Image={{ graphe_image }}
 AutoUpdate=registry
-PublishPort={{ graphe_port }}:80
+# Réseau de l'hôte : relais vers Glances, qui n'écoute que sur 127.0.0.1
+Network=host
 
 # Pages et données en lecture seule : le serveur web ne peut rien modifier
 Volume={{ graphe_www_dir }}:/usr/share/nginx/html:ro
+Volume={{ graphe_data_dir }}/nginx.conf:/etc/nginx/conf.d/default.conf:ro
 
 Environment=TZ={{ homelab_timezone }}
 

@@ -16,5 +16,18 @@ graphe_vaults:
   - id: knight
     label: Vault Knight
 
+# Dernières notes de veille affichées dans Homepage (veille.html)
+graphe_veille:
+  vault: pro
+  dossier: Veille
+  nombre: 8
+
+# Relais Glances (mesures autorisées pour la page Ressources)
+graphe_glances_port: 61208
+graphe_glances_plugins: [cpu, mem, load, network, sensors, fs, gpu, uptime]
+
+# API Gatus, exportée chaque minute pour la page de supervision
+graphe_gatus_api: http://127.0.0.1:8080
+
 # Fréquence de régénération (syntaxe OnCalendar de systemd)
 graphe_schedule: "*:0/15"

@@ -7,6 +7,7 @@ Type=oneshot
 ExecStart=/usr/bin/python3 -I {{ graphe_home }}/.local/lib/vault-graph/vault_graph.py \
     --vaults-root {{ graphe_vaults_root }} \
     --output {{ graphe_www_dir }}/data{% for vault in graphe_vaults %} \
-    --vault "{{ vault.id }}:{{ vault.label }}"{% endfor %}
+    --vault "{{ vault.id }}:{{ vault.label }}"{% endfor %}{% if graphe_veille %} \
+    --recent "{{ graphe_veille.vault }}:{{ graphe_veille.dossier }}:{{ graphe_veille.nombre }}"{% endif %}
 
 Nice=10

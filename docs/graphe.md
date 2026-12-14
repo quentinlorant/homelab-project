@@ -10,7 +10,7 @@ Représentation en 3D des vaults Obsidian : chaque note est une sphère, chaque 
 | Générateur | script Python sans dépendance, lancé par un minuteur systemd utilisateur |
 | Fréquence | toutes les 15 minutes, et 2 minutes après le démarrage |
 | Affichage | page statique utilisant la bibliothèque **3d-force-graph** (WebGL) |
-| Serveur web | `nginx:alpine`, Podman **rootless**, service généré par **Quadlet** |
+| Serveur web | `nginx:alpine`, Podman **rootless**, réseau de l'hôte, service généré par **Quadlet** ; sert aussi les pages veille, supervision, sauvegardes et ressources |
 | Accès | `http://homelab-project:8090` (réseau local et Tailscale) |
 | Données exportées | titres, dossiers, tags et liens — **jamais le contenu des notes** |
 
@@ -110,7 +110,19 @@ Le rôle `homepage` est inclus pour ajouter la tuile du graphe au tableau de bor
 - **Survoler** une sphère : titre, dossier, nombre de liens, tags, et mise en évidence de ses voisins.
 - **Cliquer** une sphère : la caméra se centre dessus.
 - **Rechercher** une note par son titre dans le champ prévu.
-- `?vault=knight` dans l'adresse ouvre directement un vault ; `?embed=1` masque le panneau, pour une intégration dans une autre page.
+- `?vault=knight` dans l'adresse ouvre directement un vault ; `?embed=1` masque le panneau et `?transparent=1` rend le fond transparent, pour une intégration dans une autre page (Homepage).
+
+### Page Ressources
+
+La page `ressources.html` dessine en vagues (courbes lissées, aires en dégradé) le processeur, la mémoire, la bande passante entrante et sortante, la température et l'occupation des disques, sur une fenêtre de 90 secondes (paramètre `fenetre` de l'adresse) qui glisse en continu, à environ 8 pixels par seconde, mémorisée dans le navigateur pour retrouver les courbes d'une visite à l'autre ; les mesures, relevées toutes les 2 secondes, sont moyennées par tranches de 3 secondes, lissées (moyenne pondérée sur 5 tranches) puis tracées en splines de Catmull-Rom, ce qui donne des vagues même avec des valeurs par paliers ; les courbes défilent en continu (redessinées à chaque image), les échelles s'adaptent progressivement aux valeurs et le débit réseau est calculé à partir des compteurs cumulés de l'interface. Le GPU apparaît automatiquement dès que Glances le détecte. La page lit les listes au format de Glances 5 (`{"data": [...]}`) comme de Glances 4. Les mesures passent par un **relais filtré** du serveur web (`/glances/…`, configuration `nginx.conf`) : seules les routes listées dans `graphe_glances_plugins` sont transmises, en lecture seule. Le serveur web utilise pour cela le réseau de l'hôte (`Network=host`).
+
+### Page de supervision
+
+Un second minuteur (`supervision-export.timer`) exporte chaque minute l'état de Gatus (`/api/v1/endpoints/statuses`) vers `data/supervision.json`. La page `supervision.html` l'affiche dans le style du tableau de bord : synthèse, barres d'historique par contrôle, temps de réponse, conditions en échec. Homepage l'intègre dans l'onglet Supervision.
+
+### Panneau de veille
+
+Le générateur exporte aussi les dernières notes du dossier `Veille/` du vault pro (`data/veille.json` : titres, chemins et dates de modification, sans contenu). La page `veille.html` les affiche, et Homepage l'intègre. Chaque titre ouvre la note dans Obsidian (`obsidian://open`). Réglages : variable `graphe_veille` (vault, dossier, nombre de notes).
 
 ## Exploitation
 
@@ -138,6 +150,9 @@ Rien à sauvegarder : les données sont recalculées à partir des vaults.
 **« Données du graphe introuvables »**
 Le générateur n'a pas encore tourné ou a échoué : `journalctl --user -u vault-graph -n 50`.
 
+**Une mise à jour de page n'apparaît pas**
+Les pages sont servies avec `Cache-Control: no-cache` pour forcer leur revérification. Après un changement de configuration du serveur web, ouvrir une fois la page directement (`http://homelab-project:8090/<page>.html`) et forcer le rechargement (Ctrl+Maj+R).
+
 **Page vide ou noire**
 La bibliothèque n'a pas pu être chargée depuis unpkg.com : vérifier l'accès à Internet du navigateur, puis la console de développement (F12).
 
@@ -146,6 +161,5 @@ Vérifier qu'elle porte l'extension `.md` et qu'elle n'est pas dans un dossier c
 
 ## Évolutions prévues
 
-- Intégration directe du graphe dans Homepage (cadre intégré, mode `embed`).
 - Coloration par tag au choix, en plus de la coloration par dossier.
 - Bibliothèque servie localement, pour un fonctionnement sans Internet.

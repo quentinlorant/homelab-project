@@ -1,0 +1,83 @@
+---
+- name: Récupérer les informations de l'utilisateur
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ glances_user }}"
+
+- name: Mémoriser l'UID et le dossier personnel
+  ansible.builtin.set_fact:
+    glances_uid: "{{ ansible_facts['getent_passwd'][glances_user][1] }}"
+    glances_home: "{{ ansible_facts['getent_passwd'][glances_user][4] }}"
+
+# --- Image ---
+- name: Vérifier si l'image Glances est déjà présente
+  ansible.builtin.command: "podman image exists {{ glances_image }}"
+  register: glances_image_check
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  become: true
+  become_user: "{{ glances_user }}"
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ glances_uid }}"
+
+- name: Télécharger l'image Glances
+  ansible.builtin.command: "podman pull {{ glances_image }}"
+  register: glances_pull
+  until: glances_pull.rc == 0
+  retries: 3
+  delay: 30
+  when: glances_image_check.rc != 0
+  become: true
+  become_user: "{{ glances_user }}"
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ glances_uid }}"
+
+# --- Conteneur (Quadlet) ---
+- name: Déployer la définition Quadlet de Glances
+  ansible.builtin.template:
+    src: glances.container.j2
+    dest: "{{ glances_home }}/.config/containers/systemd/glances.container"
+    owner: "{{ glances_user }}"
+    group: "{{ glances_user }}"
+    mode: "0644"
+  notify: Redémarrer Glances
+
+- name: Prendre en compte une définition nouvelle ou modifiée
+  ansible.builtin.meta: flush_handlers
+
+- name: S'assurer que Glances est démarré
+  ansible.builtin.systemd_service:
+    name: glances.service
+    scope: user
+    state: started
+    daemon_reload: true
+  become: true
+  become_user: "{{ glances_user }}"
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ glances_uid }}"
+
+# --- Vérification et détection de la version de l'API ---
+- name: Attendre que l'API de Glances réponde
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ glances_port }}/api/{{ item }}/cpu"
+    status_code: [200, 404]
+  register: glances_api
+  loop: [5, 4]
+  until: glances_api.status in [200, 404]
+  retries: 30
+  delay: 10
+  check_mode: false
+
+- name: Vérifier que l'API n'écoute que sur le serveur
+  ansible.builtin.command: "ss -Hltn sport = :{{ glances_port }}"
+  register: glances_ecoute
+  changed_when: false
+  failed_when: "glances_bind not in glances_ecoute.stdout"
+  check_mode: false
+
+- name: Afficher la version de l'API détectée
+  ansible.builtin.debug:
+    msg: >-
+      Glances en ligne sur 127.0.0.1:{{ glances_port }}, API v{{
+      glances_api.results | selectattr('status', 'equalto', 200) | map(attribute='item') | list | sort | last | default('inconnue') }}

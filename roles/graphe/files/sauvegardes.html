@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sauvegardes</title>
+<style>
+  html, body { margin: 0; background: transparent; color: #e6e8ec; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  body { padding: 6px; box-sizing: border-box; }
+  .cartes { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .carte { background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.09); border-radius: 10px; padding: 10px 12px; }
+  .libelle { color: #9aa1ad; font-size: 12px; }
+  .valeur { font-size: 20px; font-weight: 600; margin-top: 2px; }
+  .detail { color: #9aa1ad; font-size: 12px; }
+  .ok { color: #5dcaa5; } .echec { color: #f09595; } .neutre { color: #c9ced8; }
+  .jauge { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.08); margin-top: 8px; overflow: hidden; }
+  .jauge div { height: 100%; background: #5dcaa5; }
+  h2 { font-size: 13px; font-weight: 600; color: #c9ced8; margin: 0 0 6px; }
+  table { width: 100%; border-collapse: collapse; }
+  td { padding: 6px 4px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+  td.id { font-family: ui-monospace, monospace; color: #9aa1ad; text-align: right; }
+  .vide { color: #9aa1ad; padding: 8px 4px; }
+</style>
+</head>
+<body>
+<div class="cartes">
+  <div class="carte"><div class="libelle">État</div><div id="etat" class="valeur neutre">…</div><div id="message" class="detail"></div></div>
+  <div class="carte"><div class="libelle">Dernière sauvegarde réussie</div><div id="derniere" class="valeur">—</div><div id="duree" class="detail"></div></div>
+  <div class="carte"><div class="libelle">Dépôt restic</div><div id="instantanes" class="valeur">—</div><div id="taille" class="detail"></div></div>
+  <div class="carte"><div class="libelle">Disque externe</div><div id="libre" class="valeur">—</div><div id="total" class="detail"></div><div class="jauge"><div id="jauge" style="width:0"></div></div></div>
+</div>
+<h2>Instantanés récents</h2>
+<table><tbody id="recents"></tbody></table>
+<div id="vide" class="vide" hidden>Aucun instantané pour le moment.</div>
+<script>
+(() => {
+  const ETATS = {
+    ok: ["Réussie", "ok"], echec: ["En échec", "echec"],
+    attente: ["En attente", "neutre"], inactive: ["Inactive", "neutre"],
+  };
+  const $ = (id) => document.getElementById(id);
+  const taille = (o) => {
+    if (o == null) return "—";
+    const u = ["o", "Ko", "Mo", "Go", "To"]; let i = 0;
+    while (o >= 1024 && i < u.length - 1) { o /= 1024; i++; }
+    return `${o.toFixed(i ? 1 : 0).replace(".", ",")} ${u[i]}`;
+  };
+  const date = (iso, opts) => new Date(iso).toLocaleString("fr-FR", opts || { dateStyle: "medium", timeStyle: "short" });
+
+  async function charger() {
+    let d;
+    try {
+      const r = await fetch("data/sauvegarde.json", { cache: "no-store" });
+      if (!r.ok) throw new Error(r.status);
+      d = await r.json();
+    } catch (e) {
+      $("etat").textContent = "Indisponible"; $("message").textContent = "État des sauvegardes introuvable.";
+      return;
+    }
+    const [libelle, classe] = ETATS[d.etat] || [d.etat, "neutre"];
+    $("etat").textContent = libelle; $("etat").className = `valeur ${classe}`;
+    $("message").textContent = d.message || "";
+    if (d.derniere_reussie) {
+      $("derniere").textContent = date(d.derniere_reussie, { weekday: "short", hour: "2-digit", minute: "2-digit" });
+      $("duree").textContent = d.etat === "ok" && d.duree_s != null ? `durée ${Math.floor(d.duree_s / 60)} min ${d.duree_s % 60} s` : date(d.derniere_reussie);
+    }
+    if (d.instantanes != null) $("instantanes").textContent = `${d.instantanes} instantané${d.instantanes > 1 ? "s" : ""}`;
+    if (d.taille_depot != null) $("taille").textContent = `${taille(d.taille_depot)} sur le disque`;
+    if (d.disque_total) {
+      $("libre").textContent = `${taille(d.disque_libre)} libres`;
+      $("total").textContent = `sur ${taille(d.disque_total)}`;
+      $("jauge").style.width = `${Math.round(100 * (1 - d.disque_libre / d.disque_total))}%`;
+    }
+    const corps = $("recents"); corps.replaceChildren();
+    (d.recents || []).forEach((s) => {
+      const tr = document.createElement("tr");
+      const td1 = document.createElement("td"); td1.textContent = date(s.date);
+      const td2 = document.createElement("td"); td2.className = "id"; td2.textContent = s.id;
+      tr.append(td1, td2); corps.append(tr);
+    });
+    $("vide").hidden = (d.recents || []).length > 0;
+  }
+  charger();
+  setInterval(charger, 5 * 60 * 1000);
+})();
+</script>
+</body>
+</html>

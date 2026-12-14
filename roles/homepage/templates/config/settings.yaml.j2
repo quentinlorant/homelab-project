@@ -3,25 +3,81 @@ title: {{ homepage_title }}
 language: fr
 theme: {{ homepage_theme }}
 color: {{ homepage_color }}
-headerStyle: boxed
+{% if homepage_background %}
+background: {{ homepage_background }}
+{% endif %}
+cardBlur: {{ homepage_card_blur }}
+headerStyle: clean
 statusStyle: dot
-cardBlur: md
 hideVersion: true
 target: _blank
-{% if homepage_background %}
-background:
-  image: {{ homepage_background }}
-  blur: sm
-  brightness: 50
-  saturate: 50
-{% endif %}
+useEqualHeights: true
+maxGroupColumns: 2
+maxBookmarkGroupColumns: 3
 
+quicklaunch:
+  searchDescriptions: true
+  hideVisitURL: true
+  provider: duckduckgo
+
+# L'ordre des groupes définit l'ordre des onglets
 layout:
+  # --- Accueil ---
+  Supervision:
+    tab: Accueil
+    icon: mdi-heart-pulse
   Services:
-    style: row
-    columns: 3
+    tab: Accueil
     icon: mdi-server
+  Base de connaissances:
+    tab: Accueil
+    icon: mdi-graph-outline
+  Veille:
+    tab: Accueil
+    icon: mdi-newspaper-variant-outline
   Accès:
+    tab: Accueil
     style: row
-    columns: 3
+    columns: 4
     icon: mdi-key-chain
+  Dépôts:
+    tab: Accueil
+  Documentation:
+    tab: Accueil
+  Outils réseau:
+    tab: Accueil
+
+  # --- Supervision ---
+  Statut détaillé:
+    tab: Supervision
+    style: row
+    columns: 1
+    icon: mdi-heart-pulse
+
+  # --- Ressources ---
+  Ressources du serveur:
+    tab: Ressources
+    style: row
+    columns: 1
+    icon: mdi-chart-areaspline
+
+  # --- Sauvegardes ---
+  État des sauvegardes:
+    tab: Sauvegardes
+    style: row
+    columns: 1
+    icon: mdi-database-export
+
+  # --- Veille ---
+  Notes de veille:
+    tab: Veille
+    style: row
+    columns: 1
+    icon: mdi-newspaper-variant-outline
+
+  # --- Graphe ---
+  Graphe des vaults:
+    tab: Graphe
+    style: row
+    columns: 1
+    icon: mdi-graph-outline

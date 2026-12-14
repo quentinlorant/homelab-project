@@ -97,6 +97,18 @@
     enabled: "{{ sauvegarde_actif }}"
     state: "{{ 'started' if sauvegarde_actif else 'stopped' }}"
 
+- name: Publier un état initial pour l'onglet Sauvegardes (si aucun n'existe)
+  ansible.builtin.copy:
+    content: >-
+      {{ {'etat': 'attente' if sauvegarde_actif else 'inactive',
+          'message': 'En attente de la première sauvegarde' if sauvegarde_actif
+                     else 'Sauvegarde prête, en attente du disque externe'} | to_json }}
+    dest: "{{ sauvegarde_statut_fichier }}"
+    owner: root
+    group: root
+    mode: "0644"
+    force: false
+
 - name: Indiquer l'état de la sauvegarde
   ansible.builtin.debug:
     msg: >-

@@ -22,5 +22,7 @@
       tags: [gatus]
     - role: sauvegarde
       tags: [sauvegarde]
+    - role: glances
+      tags: [glances]
     - role: homepage
       tags: [homepage]

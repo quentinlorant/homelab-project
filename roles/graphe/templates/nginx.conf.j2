@@ -1,0 +1,32 @@
+# {{ ansible_managed }}
+server {
+    listen {{ graphe_port }};
+    server_name _;
+    root /usr/share/nginx/html;
+    index index.html;
+
+    location / {
+        try_files $uri $uri/ =404;
+    }
+
+    # Pages : le navigateur doit revérifier à chaque chargement (sinon les mises à jour
+    # restent invisibles dans les cadres intégrés à Homepage)
+    location ~ \.html$ {
+        add_header Cache-Control "no-cache";
+    }
+
+    location /data/ {
+        add_header Cache-Control "no-store";
+    }
+
+    # Relais en lecture seule vers Glances : uniquement les mesures utiles aux pages
+    location ~ ^/glances/api/(4|5)/({{ graphe_glances_plugins | join('|') }})(/history(/[0-9]+)?)?$ {
+        limit_except GET { deny all; }
+        proxy_pass http://127.0.0.1:{{ graphe_glances_port }}/api/$1/$2$3;
+        add_header Cache-Control "no-store";
+    }
+
+    location /glances/ {
+        return 403;
+    }
+}
