@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Versions</title>
+<style>
+  html, body { margin: 0; background: transparent; color: #e6e8ec; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  body { padding: 6px; box-sizing: border-box; }
+  .cartes { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-bottom: 16px; }
+  .carte { background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.09); border-radius: 10px; padding: 10px 12px; }
+  .libelle { color: #9aa1ad; font-size: 12px; }
+  .valeur { font-size: 22px; font-weight: 600; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .valeur.petite { font-size: 15px; padding-top: 6px; }
+  .ok { color: #5dcaa5; } .maj { color: #f0b35b; }
+  h2 { font-size: 13px; font-weight: 600; color: #c9ced8; margin: 14px 0 6px; }
+  .ligne { display: grid; grid-template-columns: 16px minmax(150px, 1fr) minmax(150px, auto) 150px; gap: 12px; align-items: center; padding: 8px 4px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+  .ligne:last-child { border-bottom: 0; }
+  .point { width: 10px; height: 10px; border-radius: 50%; }
+  .nom a { color: inherit; text-decoration: none; }
+  .nom a:hover { text-decoration: underline; }
+  .nom small { display: block; color: #9aa1ad; font-size: 11px; }
+  .versions { font-variant-numeric: tabular-nums; color: #c9ced8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .versions .fleche { color: #6f7682; margin: 0 6px; }
+  .etat { justify-self: end; font-size: 11px; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+  .etat.a_jour { background: rgba(29, 158, 117, 0.18); color: #5dcaa5; }
+  .etat.maj { background: rgba(240, 179, 91, 0.18); color: #f0b35b; }
+  .etat.inconnu { background: rgba(255, 255, 255, 0.08); color: #9aa1ad; }
+  .pied { color: #6f7682; font-size: 11px; margin-top: 10px; }
+  @media (max-width: 640px) {
+    .ligne { grid-template-columns: 16px 1fr auto; row-gap: 2px; }
+    .versions { grid-column: 2 / 4; grid-row: 2; white-space: normal; }
+  }
+</style>
+</head>
+<body>
+<div class="cartes">
+  <div class="carte"><div class="libelle">Composants suivis</div><div id="total" class="valeur">—</div></div>
+  <div class="carte"><div class="libelle">À jour</div><div id="ajour" class="valeur ok">—</div></div>
+  <div class="carte"><div class="libelle">Mises à jour disponibles</div><div id="maj" class="valeur">—</div></div>
+  <div class="carte"><div class="libelle">Dernier contrôle</div><div id="date" class="valeur petite">—</div></div>
+</div>
+<div id="groupes"></div>
+<div id="pied" class="pied"></div>
+<script>
+(() => {
+  const COULEURS = { a_jour: "#1D9E75", maj: "#EF9F27", inconnu: "rgba(255,255,255,0.25)" };
+  const ETATS = { a_jour: "à jour", maj: "mise à jour disponible", inconnu: "inconnu" };
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, classe, texte) => {
+    const e = document.createElement(tag);
+    if (classe) e.className = classe;
+    if (texte !== undefined) e.textContent = texte;
+    return e;
+  };
+
+  async function charger() {
+    let donnees;
+    try {
+      const r = await fetch("data/versions.json", { cache: "no-store" });
+      if (!r.ok) throw new Error(r.status);
+      donnees = await r.json();
+    } catch (e) {
+      $("pied").textContent = "Inventaire indisponible : il est produit toutes les 6 heures par homelab-versions.";
+      return;
+    }
+
+    const liste = donnees.composants || [];
+    const nbMaj = liste.filter((c) => c.statut === "maj").length;
+    $("total").textContent = liste.length;
+    $("ajour").textContent = liste.filter((c) => c.statut === "a_jour").length;
+    $("maj").textContent = nbMaj;
+    $("maj").className = "valeur" + (nbMaj ? " maj" : "");
+    const date = new Date(donnees.genere);
+    $("date").textContent = date.toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+
+    const groupes = new Map();
+    liste.forEach((c) => {
+      if (!groupes.has(c.categorie)) groupes.set(c.categorie, []);
+      groupes.get(c.categorie).push(c);
+    });
+
+    const conteneur = $("groupes");
+    conteneur.replaceChildren();
+    groupes.forEach((composants, nom) => {
+      conteneur.append(el("h2", "", nom));
+      composants.forEach((c) => {
+        const ligne = el("div", "ligne");
+        const point = el("div", "point");
+        point.style.background = COULEURS[c.statut] || COULEURS.inconnu;
+
+        const nomCell = el("div", "nom");
+        if (c.lien) {
+          const a = el("a", "", c.nom);
+          a.href = c.lien;
+          a.target = "_blank";
+          a.rel = "noopener";
+          nomCell.append(a);
+        } else {
+          nomCell.append(document.createTextNode(c.nom));
+        }
+        if (c.note) nomCell.append(el("small", "", c.note));
+
+        const versions = el("div", "versions");
+        const installee = c.installee || "?";
+        const derniere = c.derniere || "?";
+        versions.append(document.createTextNode(installee));
+        if (derniere !== installee) {
+          versions.append(el("span", "fleche", "→"), document.createTextNode(derniere));
+        }
+
+        ligne.append(point, nomCell, versions, el("span", "etat " + (c.statut || "inconnu"), ETATS[c.statut] || ETATS.inconnu));
+        conteneur.append(ligne);
+      });
+    });
+
+    $("pied").textContent = "Contrôle toutes les 6 heures · dernières versions publiées sur GitHub · images vérifiées par podman auto-update";
+  }
+
+  charger();
+  setInterval(charger, 60000);
+})();
+</script>
+<script>
+// Hauteur du contenu, transmise à Homepage : le cadre prend la taille de la page,
+// quelle que soit la largeur de la fenêtre (ordinateur, demi-écran, téléphone).
+(() => {
+  if (window.parent === window) return;
+  let derniere = 0;
+  const envoyer = () => {
+    const h = Math.ceil(document.body.scrollHeight);
+    if (h === derniere) return;
+    derniere = h;
+    window.parent.postMessage({ type: "homelab-hauteur", hauteur: h }, "*");
+  };
+  new ResizeObserver(envoyer).observe(document.body);
+  window.addEventListener("load", envoyer);
+  setInterval(envoyer, 2000);
+})();
+</script>
+</body>
+</html>

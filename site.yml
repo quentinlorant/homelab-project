@@ -29,5 +29,7 @@
       tags: [sauvegarde]
     - role: glances
       tags: [glances]
+    - role: versions
+      tags: [versions]
     - role: homepage
       tags: [homepage]

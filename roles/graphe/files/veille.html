@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Veille</title>
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; color: #e6e8ec; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  body { padding: 4px 6px; box-sizing: border-box; overflow-y: auto; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { display: flex; gap: 12px; align-items: baseline; padding: 7px 4px; border-bottom: 1px solid rgba(255, 255, 255, 0.07); }
+  li:last-child { border-bottom: 0; }
+  time { flex: none; width: 92px; color: #9aa1ad; font-size: 12px; font-variant-numeric: tabular-nums; }
+  a { color: #e6e8ec; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  a:hover { color: #8ab4ff; }
+  .vide { color: #9aa1ad; padding: 10px 4px; }
+  .pied { color: #6f7682; font-size: 11px; padding: 6px 4px 0; }
+</style>
+</head>
+<body>
+<ul id="liste"></ul>
+<div id="vide" class="vide" hidden></div>
+<div id="pied" class="pied"></div>
+<script>
+(() => {
+  const params = new URLSearchParams(location.search);
+  const obsidianVault = params.get("obsidian") || "";
+
+  async function charger() {
+    let data;
+    try {
+      const reponse = await fetch("data/veille.json", { cache: "no-store" });
+      if (!reponse.ok) throw new Error(reponse.status);
+      data = await reponse.json();
+    } catch (e) {
+      afficherVide("Données de veille indisponibles.");
+      return;
+    }
+
+    const liste = document.getElementById("liste");
+    liste.replaceChildren();
+    data.items.forEach((note) => {
+      const ligne = document.createElement("li");
+      const date = document.createElement("time");
+      date.dateTime = note.modified;
+      date.textContent = new Date(note.modified).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+      const lien = document.createElement("a");
+      lien.textContent = note.title;
+      lien.title = note.path;
+      const vault = obsidianVault || data.vault;
+      lien.href = `obsidian://open?vault=${encodeURIComponent(vault)}&file=${encodeURIComponent(note.path)}`;
+      ligne.append(date, lien);
+      liste.append(ligne);
+    });
+
+    if (data.items.length === 0) {
+      afficherVide(`Aucune note dans ${data.folder}/ pour le moment. Elles apparaîtront ici dès que la veille en écrira.`);
+    } else {
+      document.getElementById("vide").hidden = true;
+    }
+    document.getElementById("pied").textContent =
+      `Mis à jour : ${new Date(data.generated).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}`;
+  }
+
+  function afficherVide(texte) {
+    const vide = document.getElementById("vide");
+    vide.textContent = texte;
+    vide.hidden = false;
+  }
+
+  charger();
+  setInterval(charger, 5 * 60 * 1000);
+})();
+</script>
+<script>
+// Hauteur du contenu, transmise à Homepage : le cadre prend la taille de la page,
+// quelle que soit la largeur de la fenêtre (ordinateur, demi-écran, téléphone).
+(() => {
+  if (window.parent === window) return;
+  let derniere = 0;
+  const envoyer = () => {
+    const h = Math.ceil(document.body.scrollHeight);
+    if (h === derniere) return;
+    derniere = h;
+    window.parent.postMessage({ type: "homelab-hauteur", hauteur: h }, "*");
+  };
+  new ResizeObserver(envoyer).observe(document.body);
+  window.addEventListener("load", envoyer);
+  setInterval(envoyer, 2000);
+})();
+</script>
+</body>
+</html>

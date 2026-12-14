@@ -1,0 +1,11 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Inventaire des versions toutes les {{ versions_frequence }}
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec={{ versions_frequence }}
+RandomizedDelaySec=10min
+
+[Install]
+WantedBy=timers.target

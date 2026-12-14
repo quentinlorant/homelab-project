@@ -1,0 +1,9 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Inventaire des versions installées et disponibles
+
+[Service]
+Type=oneshot
+Environment=LC_ALL=C
+ExecStart=/usr/local/bin/homelab-versions /etc/homelab/versions.json {{ versions_sortie }}
+TimeoutStartSec=600

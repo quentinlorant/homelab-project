@@ -1,0 +1,232 @@
+#!/usr/bin/env python3
+"""Inventaire des versions installées sur le serveur et des dernières versions publiées.
+
+Usage : homelab-versions <configuration.json> <sortie.json>
+
+Sources :
+- paquets système : apt-cache policy (version installée / version candidate) ;
+- conteneurs : commande exécutée dans le conteneur, ou étiquette OCI de l'image ;
+- dernière version publiée : API GitHub (dernière release) ;
+- nouvelle image disponible : podman auto-update --dry-run.
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import urllib.request
+from datetime import datetime, timezone
+
+MOTIF_VERSION = r"v?(\d+(?:\.\d+)+)"
+
+
+def executer(commande, delai=60):
+    try:
+        r = subprocess.run(commande, capture_output=True, text=True, timeout=delai)
+        return r.returncode, (r.stdout or "") + (r.stderr or "")
+    except (OSError, subprocess.TimeoutExpired):
+        return 1, ""
+
+
+def extraire(texte, motif=MOTIF_VERSION):
+    m = re.search(motif, texte or "")
+    return m.group(1) if m else None
+
+
+def tuple_version(v):
+    return tuple(int(x) for x in re.findall(r"\d+", v or ""))
+
+
+def sans_epoque(v):
+    return re.sub(r"^\d+:", "", v) if v else v
+
+
+# --- Système ---
+def apt_policy(paquet):
+    _, sortie = executer(["apt-cache", "policy", paquet])
+    inst = extraire(sortie, r"Install\w*\s*:\s*(\S+)")
+    cand = extraire(sortie, r"Candid\w*\s*:\s*(\S+)")
+    if inst in (None, "(none)", "(aucun)"):
+        return None, None
+    return inst, cand
+
+
+def paquet_installe(motifs):
+    """Premier paquet installé correspondant à l'un des motifs, essayés dans l'ordre."""
+    for motif in motifs if isinstance(motifs, list) else [motifs]:
+        _, sortie = executer(["dpkg-query", "-W", "-f", "${Package} ${Status}\n", motif])
+        for ligne in sortie.splitlines():
+            if ligne.endswith("install ok installed"):
+                return ligne.split()[0]
+    return None
+
+
+def composant_apt(c):
+    paquet = c.get("paquet") or paquet_installe(c.get("paquet_motif", ""))
+    if not paquet:
+        return None
+    inst, cand = apt_policy(paquet)
+    if not inst:
+        return None
+    statut = "a_jour" if inst == cand else "maj"
+    return {
+        "installee": sans_epoque(inst),
+        "derniere": sans_epoque(cand),
+        "statut": statut,
+        "note": f"paquet {paquet}" + ("" if statut == "a_jour" else " · à appliquer avec sudo apt upgrade"),
+    }
+
+
+def composant_ubuntu(_c):
+    version = ""
+    try:
+        with open("/etc/os-release", encoding="utf-8") as f:
+            infos = dict(l.rstrip("\n").split("=", 1) for l in f if "=" in l)
+        version = infos.get("VERSION", "").strip('"')
+    except OSError:
+        pass
+    _, sortie = executer(["apt", "list", "--upgradable"], 120)
+    lignes = [l for l in sortie.splitlines() if "/" in l and "[" in l]
+    securite = sum(1 for l in lignes if "-security" in l.split()[0])
+    attente = len(lignes)
+    if not attente:
+        note = "aucune mise à jour en attente"
+    elif securite == attente:
+        note = f"{securite} correctif(s) de sécurité, appliqués automatiquement cette nuit"
+    else:
+        note = (f"dont {securite} de sécurité (appliqués automatiquement chaque nuit)" if securite else "aucun correctif de sécurité")
+        note += " · le reste : sudo apt upgrade"
+    return {
+        "installee": version or "inconnue",
+        "derniere": f"{attente} paquet(s) à mettre à jour" if attente else (version or "inconnue"),
+        "statut": "maj" if attente else "a_jour",
+        "note": note,
+    }
+
+
+def composant_noyau(_c):
+    actif = os.uname().release
+    redemarrage = os.path.exists("/var/run/reboot-required")
+    return {
+        "installee": actif,
+        "derniere": "nouveau noyau installé" if redemarrage else actif,
+        "statut": "maj" if redemarrage else "a_jour",
+        "note": "redémarrage nécessaire pour l'appliquer" if redemarrage else "noyau en cours d'utilisation",
+    }
+
+
+# --- Conteneurs ---
+def version_conteneur(c):
+    nom = c["conteneur"]
+    if c.get("commande"):
+        rc, sortie = executer(["podman", "exec", nom] + c["commande"])
+        v = extraire(sortie, c.get("motif", MOTIF_VERSION))
+        if v:
+            return v
+    _, etiquette = executer(["podman", "inspect", "--format",
+                             '{{index .Config.Labels "org.opencontainers.image.version"}}', nom])
+    return extraire(etiquette)
+
+
+def images_en_attente():
+    rc, sortie = executer(["podman", "auto-update", "--dry-run", "--format",
+                           "{{.ContainerName}}\t{{.Updated}}"], 300)
+    attente = {}
+    for ligne in sortie.splitlines():
+        if "\t" in ligne:
+            nom, etat = ligne.split("\t", 1)
+            attente[nom.strip()] = etat.strip()
+    return attente
+
+
+def derniere_github(depot, cache):
+    try:
+        req = urllib.request.Request(
+            f"https://api.github.com/repos/{depot}/releases/latest",
+            headers={"Accept": "application/vnd.github+json", "User-Agent": "homelab-versions"},
+        )
+        with urllib.request.urlopen(req, timeout=20) as r:
+            donnees = json.load(r)
+        return extraire(donnees.get("tag_name", "")), donnees.get("html_url")
+    except Exception:
+        # API indisponible ou limite atteinte : on garde la dernière valeur connue
+        return cache.get(depot, (None, None))
+
+
+def composant_conteneur(c, attente, cache):
+    nom = c["conteneur"]
+    rc, _ = executer(["podman", "container", "exists", nom])
+    if rc != 0:
+        return None
+    installee = version_conteneur(c)
+    derniere, lien = derniere_github(c["depot"], cache) if c.get("depot") else (None, None)
+    image_attente = attente.get(nom) == "pending"
+
+    # Version illisible dans l'image (image minimale, sans étiquette) : si podman auto-update
+    # confirme que l'image en service est la plus récente, c'est la dernière version publiée
+    deduite = False
+    if not installee and derniere and attente.get(nom) == "false":
+        installee, deduite = derniere, True
+
+    if image_attente:
+        statut, note = "maj", "nouvelle image disponible · appliquée automatiquement chaque nuit"
+    elif installee and derniere and tuple_version(derniere) > tuple_version(installee):
+        statut, note = "maj", "version publiée, image pas encore disponible ou non suivie"
+    elif installee and derniere:
+        statut, note = "a_jour", "image à jour" + (" · version déduite de l'image" if deduite else "")
+    else:
+        statut, note = "inconnu", "version non détectée" if not installee else "dernière version inconnue"
+    return {"installee": installee, "derniere": derniere, "statut": statut, "note": note, "lien": lien}
+
+
+def main():
+    configuration, sortie = sys.argv[1], sys.argv[2]
+    with open(configuration, encoding="utf-8") as f:
+        composants = json.load(f)
+
+    cache = {}
+    try:
+        with open(sortie, encoding="utf-8") as f:
+            for p in json.load(f).get("composants", []):
+                if p.get("depot") and p.get("derniere"):
+                    cache[p["depot"]] = (p["derniere"], p.get("lien"))
+    except (OSError, ValueError):
+        pass
+
+    attente = images_en_attente()
+    resultats = []
+    for c in composants:
+        type_ = c.get("type")
+        if type_ == "ubuntu":
+            info = composant_ubuntu(c)
+        elif type_ == "noyau":
+            info = composant_noyau(c)
+        elif type_ == "apt":
+            info = composant_apt(c)
+        elif type_ == "conteneur":
+            info = composant_conteneur(c, attente, cache)
+        else:
+            info = None
+        if info is None:
+            continue
+        info.update({"nom": c["nom"], "categorie": c.get("categorie", "Autres"), "depot": c.get("depot")})
+        resultats.append(info)
+
+    resume = {etat: sum(1 for r in resultats if r["statut"] == etat) for etat in ("a_jour", "maj", "inconnu")}
+    resume["total"] = len(resultats)
+    donnees = {
+        "genere": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "resume": resume,
+        "composants": resultats,
+    }
+    dossier = os.path.dirname(os.path.abspath(sortie))
+    with tempfile.NamedTemporaryFile("w", dir=dossier, delete=False, suffix=".tmp", encoding="utf-8") as f:
+        json.dump(donnees, f, ensure_ascii=False, indent=1)
+        temporaire = f.name
+    os.chmod(temporaire, 0o644)
+    os.replace(temporaire, sortie)
+
+
+if __name__ == "__main__":
+    main()

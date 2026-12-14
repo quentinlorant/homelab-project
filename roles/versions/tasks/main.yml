@@ -1,0 +1,94 @@
+---
+- name: Récupérer les informations de l'utilisateur
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ versions_user }}"
+
+- name: Mémoriser l'UID et le dossier personnel
+  ansible.builtin.set_fact:
+    versions_uid: "{{ ansible_facts['getent_passwd'][versions_user][1] }}"
+    versions_home: "{{ ansible_facts['getent_passwd'][versions_user][4] }}"
+
+# --- Script et liste des composants ---
+- name: Installer le script d'inventaire
+  ansible.builtin.copy:
+    src: homelab-versions
+    dest: /usr/local/bin/homelab-versions
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Créer le dossier de configuration
+  ansible.builtin.file:
+    path: /etc/homelab
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Déployer la liste des composants suivis
+  ansible.builtin.copy:
+    content: "{{ versions_composants | to_nice_json }}\n"
+    dest: /etc/homelab/versions.json
+    owner: root
+    group: root
+    mode: "0644"
+
+# --- Page ---
+- name: Installer la page des versions
+  ansible.builtin.copy:
+    src: versions.html
+    dest: "{{ versions_www_dir }}/versions.html"
+    owner: "{{ versions_user }}"
+    group: "{{ versions_user }}"
+    mode: "0644"
+
+# --- Service et minuteur (session de l'utilisateur, comme les conteneurs) ---
+- name: Déployer le service et le minuteur
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ versions_home }}/.config/systemd/user/{{ item }}"
+    owner: "{{ versions_user }}"
+    group: "{{ versions_user }}"
+    mode: "0644"
+  loop:
+    - homelab-versions.service
+    - homelab-versions.timer
+  notify: Recharger systemd utilisateur
+
+- name: Prendre en compte les unités modifiées
+  ansible.builtin.meta: flush_handlers
+
+- name: Activer le minuteur
+  ansible.builtin.systemd_service:
+    name: homelab-versions.timer
+    scope: user
+    enabled: true
+    state: started
+    daemon_reload: true
+  become: true
+  become_user: "{{ versions_user }}"
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ versions_uid }}"
+
+# Le minuteur vient de démarrer et peut déjà avoir lancé l'inventaire : « systemctl start »
+# attend dans tous les cas la fin de l'exécution, contrairement au module systemd_service
+- name: Lancer un premier inventaire et attendre sa fin (une à deux minutes)
+  ansible.builtin.command: systemctl --user start homelab-versions.service
+  changed_when: false
+  become: true
+  become_user: "{{ versions_user }}"
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ versions_uid }}"
+
+- name: Lire le résultat
+  ansible.builtin.slurp:
+    src: "{{ versions_sortie }}"
+  register: versions_resultat
+
+- name: Résumé
+  ansible.builtin.debug:
+    msg: "{{ item.nom }} : {{ item.installee | default('?', true) }} → {{ item.derniere | default('?', true) }} ({{ item.statut }})"
+  loop: "{{ (versions_resultat.content | b64decode | from_json).composants }}"
+  loop_control:
+    label: "{{ item.nom }}"

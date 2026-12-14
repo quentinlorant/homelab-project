@@ -279,13 +279,13 @@
 })();
 </script>
 <script>
-// Hauteur du contenu, transmise à Homepage : sur téléphone, le cadre s'agrandit
-// et la page défile normalement au lieu d'un défilement dans le cadre.
+// Hauteur du contenu, transmise à Homepage : le cadre prend la taille de la page,
+// quelle que soit la largeur de la fenêtre (ordinateur, demi-écran, téléphone).
 (() => {
   if (window.parent === window) return;
   let derniere = 0;
   const envoyer = () => {
-    const h = Math.ceil(Math.max(document.documentElement.scrollHeight, document.body.scrollHeight));
+    const h = Math.ceil(document.body.scrollHeight);
     if (h === derniere) return;
     derniere = h;
     window.parent.postMessage({ type: "homelab-hauteur", hauteur: h }, "*");

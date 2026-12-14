@@ -1,0 +1,67 @@
+---
+versions_user: "{{ homelab_admin_user }}"
+
+# Fichier produit, lu par la page versions.html (servie par le conteneur graphe)
+versions_www_dir: "{{ homelab_data_root }}/containers/graphe/www"
+versions_sortie: "{{ versions_www_dir }}/data/versions.json"
+
+# Fréquence du contrôle
+versions_frequence: 6h
+
+# Composants suivis
+# - type ubuntu / noyau : système
+# - type apt : paquet installé (paquet, ou paquet_motif pour un nom variable)
+# - type conteneur : version lue par une commande dans le conteneur (commande, motif facultatif),
+#   à défaut par l'étiquette de l'image ; dernière version : release GitHub du dépôt
+versions_composants:
+  - { nom: Ubuntu Server, categorie: Système, type: ubuntu }
+  - { nom: Noyau Linux, categorie: Système, type: noyau }
+  - { nom: Podman, categorie: Système, type: apt, paquet: podman }
+  - { nom: Tailscale, categorie: Système, type: apt, paquet: tailscale }
+  - { nom: OpenSSH (serveur), categorie: Système, type: apt, paquet: openssh-server }
+  - { nom: restic, categorie: Système, type: apt, paquet: restic }
+  - { nom: Pilote NVIDIA, categorie: Système, type: apt, paquet_motif: ["nvidia-driver-*", "nvidia-headless-no-dkms-*", "nvidia-utils-*"] }
+  - { nom: NVIDIA Container Toolkit, categorie: Système, type: apt, paquet: nvidia-container-toolkit }
+
+  - nom: n8n
+    categorie: Conteneurs
+    type: conteneur
+    conteneur: n8n
+    commande: [n8n, --version]
+    depot: n8n-io/n8n
+  - nom: Syncthing
+    categorie: Conteneurs
+    type: conteneur
+    conteneur: syncthing
+    commande: [syncthing, --version]
+    depot: syncthing/syncthing
+  - nom: Ollama
+    categorie: Conteneurs
+    type: conteneur
+    conteneur: ollama
+    commande: [ollama, --version]
+    depot: ollama/ollama
+  - nom: Gatus
+    categorie: Conteneurs
+    type: conteneur
+    conteneur: gatus
+    depot: TwiN/gatus
+  - nom: Homepage
+    categorie: Conteneurs
+    type: conteneur
+    conteneur: homepage
+    commande: [cat, /app/package.json]
+    motif: '"version"\s*:\s*"v?(\d+(?:\.\d+)+)'
+    depot: gethomepage/homepage
+  - nom: Glances
+    categorie: Conteneurs
+    type: conteneur
+    conteneur: glances
+    commande: [glances, -V]
+    depot: nicolargo/glances
+  - nom: nginx (pages du tableau de bord)
+    categorie: Conteneurs
+    type: conteneur
+    conteneur: graphe
+    commande: [nginx, -v]
+    depot: nginx/nginx

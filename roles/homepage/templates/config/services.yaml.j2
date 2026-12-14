@@ -12,6 +12,28 @@
           type: gatus
           url: http://127.0.0.1:8080
 
+    - Versions:
+        icon: mdi-package-variant-closed
+        href: {{ homepage_graphe_url }}/versions.html
+        description: Logiciels installés et mises à jour
+        widget:
+          type: customapi
+          url: {{ homepage_versions_api }}
+          refreshInterval: 300000
+          mappings:
+            - field:
+                resume: a_jour
+              label: À jour
+              format: number
+            - field:
+                resume: maj
+              label: Mises à jour
+              format: number
+            - field:
+                resume: inconnu
+              label: Inconnus
+              format: number
+
 - Services:
     - n8n:
         icon: /images/logos/n8n.png
@@ -45,14 +67,14 @@
           allowScrolling: no
 
 - Veille:
-    - Le Home-Dino:
-        icon: mdi-newspaper-variant-outline
-        href: {{ homepage_graphe_url }}/journal.html
-        description: Journal de veille du jour
+    - Dernières notes:
+        icon: mdi-rss
+        href: {{ homepage_graphe_url }}/veille.html?obsidian={{ homepage_obsidian_vault }}
+        description: Dossier Veille du vault pro
         widget:
           type: iframe
-          name: journal-apercu
-          src: {{ homepage_graphe_url }}/journal.html?apercu=1&v={{ homepage_version_pages['journal.html'] }}
+          name: veille-apercu
+          src: {{ homepage_graphe_url }}/veille.html?obsidian={{ homepage_obsidian_vault }}&v={{ homepage_version_pages['veille.html'] }}
           classes: h-60 sm:h-60 md:h-60 lg:h-60 xl:h-60 2xl:h-72
 
 - Accès:
@@ -97,6 +119,16 @@
           src: {{ homepage_graphe_url }}/supervision.html?grand=1&v={{ homepage_version_pages['supervision.html'] }}
           classes: h-60 sm:h-60 md:h-60 lg:h-60 xl:h-60 2xl:h-72
 
+- Versions des logiciels:
+    - Versions:
+        icon: mdi-package-variant-closed
+        description: Version installée et dernière version publiée de chaque composant
+        widget:
+          type: iframe
+          name: versions
+          src: {{ homepage_graphe_url }}/versions.html?grand=1&v={{ homepage_version_pages['versions.html'] }}
+          classes: h-60 sm:h-60 md:h-60 lg:h-60 xl:h-60 2xl:h-72
+
 # ===================== Ressources =====================
 - Ressources du serveur:
     - Ressources:
@@ -121,15 +153,14 @@
           classes: h-60 sm:h-60 md:h-60 lg:h-60 xl:h-60 2xl:h-72
 
 # ===================== Veille =====================
-- Le Home-Dino:
-    - Journal de veille:
-        icon: mdi-newspaper-variant-outline
-        href: {{ homepage_graphe_url }}/journal.html
-        description: Édition du jour, archives sur 14 jours
+- Notes de veille:
+    - Veille technique:
+        icon: mdi-rss
+        description: Notes écrites par n8n dans le dossier Veille
         widget:
           type: iframe
-          name: journal
-          src: {{ homepage_graphe_url }}/journal.html?grand=1&v={{ homepage_version_pages['journal.html'] }}
+          name: veille-grande
+          src: {{ homepage_graphe_url }}/veille.html?obsidian={{ homepage_obsidian_vault }}&grand=1&v={{ homepage_version_pages['veille.html'] }}
           classes: h-60 sm:h-60 md:h-60 lg:h-60 xl:h-60 2xl:h-72
 
 # ===================== Graphe =====================

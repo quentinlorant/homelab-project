@@ -31,7 +31,7 @@ homepage_graphe_url: "http://{{ homelab_hostname }}:8090"
 homepage_obsidian_vault: pro
 
 # Pages servies par le rôle graphe et intégrées dans Homepage
-homepage_pages_integrees: [index.html, journal.html, supervision.html, ressources.html, sauvegardes.html]
+homepage_pages_integrees: [index.html, veille.html, supervision.html, ressources.html, sauvegardes.html, versions.html]
 
 # Page Ressources : interface réseau et sonde de température affichées
 homepage_net_iface: "{{ ansible_facts['default_ipv4']['interface'] }}"
@@ -54,3 +54,6 @@ homepage_box_url: "http://{{ ansible_facts['default_ipv4']['gateway'] }}"
 # (aucun appel à un site externe depuis le navigateur pour les afficher)
 homepage_logos_source: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png
 homepage_logos: [gatus, n8n, syncthing, obsidian, tailscale, github, ntfy, docker, restic, ansible, podman, homepage]
+
+# Résumé de l'inventaire des versions (rôle versions), lu par Homepage depuis le serveur
+homepage_versions_api: http://127.0.0.1:8090/data/versions.json
