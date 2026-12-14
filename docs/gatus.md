@@ -23,6 +23,7 @@ flowchart LR
         GAT["Gatus<br/>conteneur rootless"]
         N8N["n8n"]
         STS["Syncthing"]
+        OLL["Ollama"]
         HP["Homepage"]
         GR["Graphe des vaults"]
         DB[("Historique<br/>SQLite")]
@@ -35,6 +36,7 @@ flowchart LR
 
     GAT -- "contrôle chaque minute" --> N8N
     GAT --> STS
+    GAT --> OLL
     GAT --> HP
     GAT --> GR
     GAT -- "port 80" --> BOX
@@ -57,6 +59,7 @@ flowchart LR
 | Nom | Groupe | Cible | Conditions |
 |---|---|---|---|
 | n8n | Services | `http://127.0.0.1:5678/healthz` | code 200, réponse en moins de 2 s |
+| Ollama | Services | `http://127.0.0.1:11434/api/version` | code 200 |
 | Syncthing | Services | `http://127.0.0.1:8384/rest/noauth/health` | code 200, `status` égal à `OK` |
 | Homepage | Services | `http://127.0.0.1:3000/` | code 200 |
 | Graphe des vaults | Services | `http://127.0.0.1:8090/data/index.json` | code 200 |

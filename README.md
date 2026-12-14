@@ -7,6 +7,7 @@ Infrastructure as Code de mon homelab personnel : un mini-PC sous **Ubuntu Serve
 | Composant | Détail |
 |---|---|
 | Machine | Lenovo ThinkCentre neo Ultra |
+| Carte graphique | NVIDIA GeForce RTX 4060, 8 Go |
 | RAM | 16 Go DDR5 (1 slot libre) |
 | Système | NVMe 512 Go — Ubuntu Server 26.04 LTS (LVM) |
 | Données | NVMe 1 To — ext4 monté sur `/srv` |
@@ -27,6 +28,7 @@ flowchart LR
             HP["Homepage<br/>tableau de bord"]
             GA["Gatus<br/>supervision, alertes"]
             N8N["n8n<br/>automatisation, veille"]
+            OL["Ollama<br/>modèles de langage (GPU)"]
             ST["Syncthing<br/>synchro des vaults"]
             GR["Graphe 3D<br/>notes et liens"]
             CA["Caddy<br/>HTTPS (à venir)"]
@@ -63,6 +65,7 @@ flowchart LR
 | **UFW** | pare-feu de l'hôte |
 | **unattended-upgrades** | mises à jour de sécurité automatiques |
 | **restic** | sauvegardes chiffrées et dédupliquées |
+| **Ollama** | modèles de langage exécutés en local sur la carte graphique |
 | **Caddy** *(à venir)* | reverse proxy et certificats HTTPS |
 
 ## Rôles
@@ -78,6 +81,7 @@ flowchart LR
 | `gatus` | supervision et alertes ntfy, configuration déclarative — [documentation](docs/gatus.md) | ✅ |
 | `nvidia` | pilote de calcul à modules signés (Secure Boot), NVIDIA Container Toolkit, CDI — [documentation](docs/nvidia.md) | ✅ |
 | `n8n` | automatisation (Quadlet rootless, données dans `/srv/containers/n8n`, accès au seul vault pro) — [documentation](docs/n8n.md) | ✅ |
+| `ollama` | modèles de langage en local sur le GPU (rédaction, embeddings), API réservée au serveur et à Tailscale — [documentation](docs/ollama.md) | ✅ |
 | `graphe` | graphe 3D des vaults (titres et liens uniquement), régénéré toutes les 15 min — [documentation](docs/graphe.md) | ✅ |
 | `glances` | mesure des ressources (CPU, mémoire, réseau, températures), API locale — [documentation](docs/glances.md) | ✅ |
 | `sauvegarde` | restic vers disque externe, rétention, alertes ntfy — [documentation](docs/sauvegarde.md) | 🟡 prêt, en attente du disque |
@@ -95,6 +99,7 @@ flowchart LR
 | Sauvegarde | [docs/sauvegarde.md](docs/sauvegarde.md) |
 | Glances | [docs/glances.md](docs/glances.md) |
 | Carte graphique NVIDIA | [docs/nvidia.md](docs/nvidia.md) |
+| Ollama | [docs/ollama.md](docs/ollama.md) |
 
 ## Utilisation
 
@@ -147,6 +152,7 @@ ansible-vault edit group_vars/all/vault.yml
     ├── podman/
     ├── nvidia/
     ├── n8n/
+    ├── ollama/
     ├── syncthing/
     ├── graphe/
     ├── gatus/

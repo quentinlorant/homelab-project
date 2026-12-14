@@ -1,0 +1,38 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Ollama - modèles de langage locaux
+
+[Container]
+ContainerName=ollama
+Image={{ ollama_image }}
+AutoUpdate=registry
+
+# Réseau de l'hôte : l'API est jointe en local (n8n) et via l'interface Tailscale.
+# Le pare-feu n'ouvre pas ce port au réseau local (voir docs/ollama.md).
+Network=host
+
+# Modèles téléchargés, sur le disque de données
+Volume={{ ollama_data_dir }}:/root/.ollama
+{% if ollama_gpu %}
+
+# Carte graphique, décrite par CDI (rôle nvidia)
+AddDevice=nvidia.com/gpu=all
+{% endif %}
+
+Environment=OLLAMA_HOST=0.0.0.0:{{ ollama_port }}
+Environment=OLLAMA_CONTEXT_LENGTH={{ ollama_contexte }}
+Environment=OLLAMA_KEEP_ALIVE={{ ollama_garder_en_memoire }}
+Environment=OLLAMA_NUM_PARALLEL={{ ollama_requetes_paralleles }}
+# Attention optimisée et cache de contexte quantifié : moins de mémoire graphique pour le même contexte
+Environment=OLLAMA_FLASH_ATTENTION=1
+Environment=OLLAMA_KV_CACHE_TYPE=q8_0
+Environment=TZ={{ homelab_timezone }}
+
+[Service]
+Restart=always
+RestartSec=30
+# Le premier démarrage télécharge l'image (plusieurs Go)
+TimeoutStartSec=1800
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,27 @@
+---
+ollama_user: "{{ homelab_admin_user }}"
+
+# Image officielle, basée sur Ubuntu (glibc) : compatible avec la bibliothèque NVIDIA injectée par CDI
+ollama_image: docker.io/ollama/ollama:latest
+ollama_port: 11434
+ollama_data_dir: "{{ homelab_data_root }}/containers/ollama"
+
+# Carte graphique (rôle nvidia) : sans elle, Ollama fonctionne sur le processeur, beaucoup plus lentement
+ollama_gpu: "{{ homelab_gpu_nvidia | default(false) }}"
+
+# Modèles
+# - rédaction : résumés de veille (n8n), mise en forme des notes de Knight
+# - embeddings : recherche par le sens dans les notes Obsidian
+ollama_modele_redaction: ministral-3:8b
+ollama_modele_embeddings: qwen3-embedding:0.6b
+ollama_modeles:
+  - "{{ ollama_modele_redaction }}"
+  - "{{ ollama_modele_embeddings }}"
+
+# Réglages du moteur, dimensionnés pour 8 Go de mémoire graphique
+ollama_contexte: 8192          # taille de contexte par défaut (en jetons)
+ollama_garder_en_memoire: 10m  # durée de maintien d'un modèle chargé après la dernière requête
+ollama_requetes_paralleles: 1  # une requête à la fois : moins de mémoire réservée par modèle
+
+# Adresse d'Ollama vue depuis les autres conteneurs (n8n)
+ollama_url_conteneurs: "http://host.containers.internal:{{ ollama_port }}"

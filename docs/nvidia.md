@@ -121,5 +121,7 @@ Vérifier que Glances voit la carte : `curl -s http://127.0.0.1:61208/api/5/gpu`
 
 ## Évolutions prévues
 
-- Service de modèles de langage en local (Ollama), exploitant le GPU.
+Le GPU est utilisé par Ollama : voir [docs/ollama.md](ollama.md).
+
+
 - Supervision de la température et de l'utilisation du GPU dans Gatus.

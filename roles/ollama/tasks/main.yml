@@ -1,0 +1,167 @@
+---
+- name: Récupérer les informations de l'utilisateur
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ ollama_user }}"
+
+- name: Mémoriser l'UID et le dossier personnel
+  ansible.builtin.set_fact:
+    ollama_uid: "{{ ansible_facts['getent_passwd'][ollama_user][1] }}"
+    ollama_home: "{{ ansible_facts['getent_passwd'][ollama_user][4] }}"
+
+# --- Données ---
+- name: Créer le dossier des modèles
+  ansible.builtin.file:
+    path: "{{ ollama_data_dir }}"
+    state: directory
+    owner: "{{ ollama_user }}"
+    group: "{{ ollama_user }}"
+    mode: "0750"
+
+# --- Image ---
+- name: Vérifier si l'image Ollama est déjà présente
+  ansible.builtin.command: "podman image exists {{ ollama_image }}"
+  register: ollama_image_check
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  become: true
+  become_user: "{{ ollama_user }}"
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ ollama_uid }}"
+
+- name: Télécharger l'image Ollama (plusieurs Go)
+  ansible.builtin.command: "podman pull {{ ollama_image }}"
+  register: ollama_pull
+  until: ollama_pull.rc == 0
+  retries: 3
+  delay: 30
+  when: ollama_image_check.rc != 0
+  become: true
+  become_user: "{{ ollama_user }}"
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ ollama_uid }}"
+
+# --- Conteneur (Quadlet) ---
+- name: Déployer la définition Quadlet d'Ollama
+  ansible.builtin.template:
+    src: ollama.container.j2
+    dest: "{{ ollama_home }}/.config/containers/systemd/ollama.container"
+    owner: "{{ ollama_user }}"
+    group: "{{ ollama_user }}"
+    mode: "0644"
+  notify: Redémarrer ollama
+
+- name: Prendre en compte une définition nouvelle ou modifiée
+  ansible.builtin.meta: flush_handlers
+
+- name: S'assurer qu'Ollama est démarré
+  ansible.builtin.systemd_service:
+    name: ollama.service
+    scope: user
+    state: started
+    daemon_reload: true
+  become: true
+  become_user: "{{ ollama_user }}"
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ ollama_uid }}"
+
+- name: Attendre que l'API réponde
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ ollama_port }}/api/version"
+    return_content: true
+  register: ollama_version
+  until: ollama_version.status == 200
+  retries: 30
+  delay: 10
+  check_mode: false
+
+# --- Modèles ---
+- name: Lister les modèles présents
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ ollama_port }}/api/tags"
+    return_content: true
+  register: ollama_tags
+  check_mode: false
+
+- name: Déterminer les modèles à télécharger
+  ansible.builtin.set_fact:
+    ollama_manquants: "{{ ollama_modeles | difference(ollama_tags.json.models | default([], true) | map(attribute='name') | list) }}"
+
+- name: Télécharger les modèles manquants (quelques minutes)
+  ansible.builtin.command: "podman exec ollama ollama pull {{ item }}"
+  loop: "{{ ollama_manquants }}"
+  async: 3600
+  poll: 15
+  register: ollama_modele_pull
+  become: true
+  become_user: "{{ ollama_user }}"
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ ollama_uid }}"
+
+# --- Vérifications ---
+- name: Tester le modèle de rédaction
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ ollama_port }}/api/generate"
+    method: POST
+    body_format: json
+    body:
+      model: "{{ ollama_modele_redaction }}"
+      prompt: "Réponds uniquement par le mot : prêt"
+      stream: false
+      options:
+        num_predict: 16
+    timeout: 600
+  register: ollama_test_redaction
+  check_mode: false
+
+- name: Tester le modèle d'embeddings
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ ollama_port }}/api/embed"
+    method: POST
+    body_format: json
+    body:
+      model: "{{ ollama_modele_embeddings }}"
+      input: "Test de recherche dans les notes"
+    timeout: 300
+  register: ollama_test_embeddings
+  check_mode: false
+
+- name: Lire les modèles chargés en mémoire
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ ollama_port }}/api/ps"
+    return_content: true
+  register: ollama_ps
+  check_mode: false
+
+- name: Vérifier que le modèle de rédaction tourne sur la carte graphique
+  ansible.builtin.assert:
+    that:
+      - ollama_ps.json.models | selectattr('name', 'equalto', ollama_modele_redaction) | map(attribute='size_vram') | first | default(0) | int > 0
+    fail_msg: >-
+      Le modèle est chargé en mémoire vive, pas sur la carte graphique.
+      Vérifier : podman logs ollama 2>&1 | grep -i -E 'cuda|gpu'
+    success_msg: Le modèle de rédaction tourne sur la carte graphique.
+  when: ollama_gpu | bool
+
+- name: Vérifier que n8n joint Ollama
+  ansible.builtin.command: >-
+    podman exec n8n node -e
+    "fetch('{{ ollama_url_conteneurs }}/api/version').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+  register: ollama_depuis_n8n
+  changed_when: false
+  failed_when: ollama_depuis_n8n.rc != 0
+  become: true
+  become_user: "{{ ollama_user }}"
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ ollama_uid }}"
+
+- name: Résumé
+  ansible.builtin.debug:
+    msg:
+      - "Ollama {{ ollama_version.json.version }} en ligne"
+      - "Rédaction : {{ ollama_modele_redaction }} → « {{ ollama_test_redaction.json.response | trim }} »
+        ({{ ((ollama_test_redaction.json.eval_count | int) / ((ollama_test_redaction.json.eval_duration | int) / 1e9)) | round(1) }} jetons/s)"
+      - "Embeddings : {{ ollama_modele_embeddings }} → vecteurs de {{ ollama_test_embeddings.json.embeddings[0] | length }} dimensions"
+      - "Depuis n8n : {{ ollama_url_conteneurs }}"
+      - "Depuis le PC (Tailscale) : http://{{ homelab_hostname }}:{{ ollama_port }}"

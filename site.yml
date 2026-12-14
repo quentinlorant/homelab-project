@@ -17,6 +17,8 @@
       when: homelab_gpu_nvidia | default(false)
     - role: n8n
       tags: [n8n]
+    - role: ollama
+      tags: [ollama]
     - role: syncthing
       tags: [syncthing]
     - role: graphe
