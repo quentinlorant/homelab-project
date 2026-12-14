@@ -53,14 +53,14 @@ flowchart LR
 - **API limitée à `127.0.0.1`, relais filtré** : seule une liste fermée de mesures est accessible depuis le réseau local et Tailscale, en lecture seule (`graphe_glances_plugins`).
 - **Version de l'API vérifiée** au déploiement en interrogeant une mesure réelle (`/api/5/cpu`, puis `/api/4/cpu`) ; la page utilise l'API v5.
 - **Écoute vérifiée** : le rôle échoue si l'API n'est pas liée à `127.0.0.1`. Les options sont passées par `GLANCES_OPT`, **entre guillemets** dans la définition Quadlet : sans eux, la valeur est découpée aux espaces et seule la première option est appliquée.
-- **Carte graphique** : avec `homelab_gpu_nvidia`, le conteneur reçoit le GPU par CDI (`AddDevice=nvidia.com/gpu=all`) et utilise l'image `latest-full`, qui embarque la bibliothèque de mesure NVIDIA.
+- **Carte graphique** : avec `homelab_gpu_nvidia`, le conteneur reçoit le GPU par CDI (`AddDevice=nvidia.com/gpu=all`) et utilise l'image `ubuntu-latest-full` : les images par défaut sont basées sur Alpine (bibliothèque C musl), dans laquelle la bibliothèque NVIDIA injectée, compilée pour glibc, ne peut pas se charger (`__strtok_r: symbol not found`).
 - **Limite connue** : l'historique se limite à ce que Glances garde en mémoire et à la fenêtre de 90 secondes de la page. Un historique sur plusieurs jours nécessiterait une base de séries temporelles.
 
 ## Variables
 
 | Variable | Rôle Ansible | Défaut | Usage |
 |---|---|---|---|
-| `glances_image` | glances | `…/glances:latest`, ou `latest-full` avec le GPU | image du conteneur |
+| `glances_image` | glances | `…/glances:latest`, ou `ubuntu-latest-full` avec le GPU | image du conteneur |
 | `glances_port` | glances | `61208` | port de l'API |
 | `graphe_glances_plugins` | graphe | cpu, mem, load, network, sensors, fs, gpu, uptime | mesures relayées |
 | `homepage_net_iface` | homepage | interface par défaut (`eno1`) | interface affichée |

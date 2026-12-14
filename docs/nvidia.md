@@ -13,7 +13,7 @@ Mise en service de la carte graphique (GeForce RTX 4060) pour le **calcul** : pi
 | Secure Boot | conservé actif ; tout pilote compilé localement (DKMS) est refusé |
 | Conteneurs | NVIDIA Container Toolkit, description **CDI** (`/etc/cdi/nvidia.yaml`) |
 | Utilisation dans un conteneur | `--device nvidia.com/gpu=all` (ou `AddDevice=` dans un fichier Quadlet) |
-| Mesures | Glances (image `latest-full`), page Ressources |
+| Mesures | Glances (image `ubuntu-latest-full`), page Ressources |
 
 ## Principe
 
@@ -117,7 +117,7 @@ Le module n'est pas chargé : `lsmod | grep nvidia`, puis `sudo dmesg | grep -i 
 Régénérer la description : `sudo nvidia-ctk cdi generate --output=/etc/cdi/nvidia.yaml`.
 
 **Le GPU n'apparaît pas dans la page Ressources**
-Vérifier que Glances voit la carte : `curl -s http://127.0.0.1:61208/api/5/gpu`.
+Vérifier que Glances voit la carte : `curl -s http://127.0.0.1:61208/api/5/gpu`. Si seule la puce Intel apparaît, vérifier que l'image de Glances est bien basée sur Ubuntu (`podman inspect glances --format '{{.Config.Image}}'`) : une image Alpine ne peut pas charger la bibliothèque NVIDIA.
 
 ## Évolutions prévues
 

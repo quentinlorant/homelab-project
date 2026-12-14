@@ -1,8 +1,9 @@
 ---
 glances_user: "{{ homelab_admin_user }}"
 
-# Variante « full » quand le GPU est activé : elle embarque la bibliothèque de mesure NVIDIA
-glances_image: "docker.io/nicolargo/glances:{{ 'latest-full' if homelab_gpu_nvidia | default(false) else 'latest' }}"
+# Avec le GPU : variante Ubuntu « full ». Les images par défaut sont basées sur Alpine (musl),
+# incompatible avec la bibliothèque NVIDIA injectée par CDI, compilée pour glibc.
+glances_image: "docker.io/nicolargo/glances:{{ 'ubuntu-latest-full' if homelab_gpu_nvidia | default(false) else 'latest' }}"
 glances_port: 61208
 
 # API accessible uniquement depuis le serveur (Homepage l'interroge sur 127.0.0.1)
