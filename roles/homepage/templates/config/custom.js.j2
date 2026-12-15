@@ -2,6 +2,13 @@
 // 1. Ajoute une icône Tabler devant le nom de chaque onglet.
 // 2. Adapte la hauteur des pages intégrées à leur contenu.
 // 3. Ramène au début d'une page intégrée qui le demande (journal de veille).
+// 4. Menu latéral : titre, bouton de repli et mémorisation de l'état (voir custom.css).
+// 5. Date de la barre du haut sur deux lignes : « mardi 15/12/26 », puis l'heure.
+// 6. Repère l'onglet actif (classe onglet-actif), au cas où Homepage ne l'indique pas lui-même.
+// 7. Fond animé : construit le calque « Réseau » et rend transparentes les couches de Homepage
+//    qui couvrent tout l'écran d'une couleur unie (elles le masqueraient).
+// 8. Barre du haut : largeur des mesures bloquée à leur maximum (plus de décalage quand un chiffre change).
+// 9. Recherche : loupe à la place du logo du moteur.
 (() => {
   const ICONES = {
 {% for onglet, icone in homepage_onglets_icones.items() %}
@@ -14,10 +21,15 @@
       if (element.dataset.ongletIcone || element.children.length > 0) return;
       const icone = ICONES[element.textContent.trim()];
       if (!icone) return;
+      const texte = element.textContent.trim();
+      const span = document.createElement("span");
+      span.className = "onglet-texte";
+      span.textContent = texte;
       const i = document.createElement("i");
       i.className = `ti ${icone} onglet-icone`;
       i.setAttribute("aria-hidden", "true");
-      element.prepend(i);
+      element.replaceChildren(i, span);
+      element.title = texte;
       element.dataset.ongletIcone = "1";
     });
   }
@@ -43,4 +55,269 @@
     const cadre = [...document.querySelectorAll("iframe")].find((f) => f.contentWindow === e.source);
     if (cadre && cadre.getBoundingClientRect().top < 0) cadre.scrollIntoView({ block: "start" });
   });
+})();
+
+(() => {
+  const CLE = "homelab-menu-replie";
+  const lire = () => { try { return localStorage.getItem(CLE) === "1"; } catch (e) { return false; } };
+  const ecrire = (v) => { try { localStorage.setItem(CLE, v ? "1" : "0"); } catch (e) { /* stockage indisponible */ } };
+
+  function appliquer(replie) {
+    document.body.classList.toggle("menu-replie", replie);
+    const bouton = document.querySelector(".menu-bascule");
+    if (bouton) {
+      bouton.title = replie ? "Déplier le menu" : "Réduire le menu";
+      bouton.setAttribute("aria-label", bouton.title);
+      bouton.firstElementChild.className = `ti ${replie ? "ti-layout-sidebar-left-expand" : "ti-layout-sidebar-left-collapse"}`;
+    }
+  }
+
+  function installer() {
+    const menu = document.getElementById("myTab");
+    if (!menu || menu.querySelector(".menu-entete")) return;
+    const entete = document.createElement("li");
+    entete.className = "menu-entete";
+    entete.setAttribute("role", "presentation");
+
+    const titre = document.createElement("span");
+    titre.className = "menu-titre";
+    const icone = document.createElement("i");
+    icone.className = "ti ti-server-2";
+    icone.setAttribute("aria-hidden", "true");
+    titre.append(icone, document.createTextNode({{ homepage_title | to_json }}));
+
+    const bouton = document.createElement("button");
+    bouton.type = "button";
+    bouton.className = "menu-bascule";
+    bouton.append(document.createElement("i"));
+    bouton.addEventListener("click", () => {
+      const replie = !document.body.classList.contains("menu-replie");
+      ecrire(replie);
+      appliquer(replie);
+    });
+
+    entete.append(titre, bouton);
+    menu.prepend(entete);
+    appliquer(lire());
+  }
+
+  installer();
+  new MutationObserver(installer).observe(document.body, { childList: true, subtree: true });
+})();
+
+(() => {
+  // Texte produit par le widget date : « mardi 15/12/26 10:16 »
+  const MOTIF = /^(\S+\s+\d{2}\/\d{2}\/\d{2})\s+(\d{2}:\d{2})$/;
+
+  function couper() {
+    const zone = document.getElementById("information-widgets") || document.body;
+    zone.querySelectorAll("span, div").forEach((source) => {
+      if (source.children.length || source.closest(".date-deux-lignes")) return;
+      const m = source.textContent.trim().match(MOTIF);
+      if (!m) return;
+      let cible = source.nextElementSibling;
+      if (!cible || !cible.classList.contains("date-deux-lignes")) {
+        cible = document.createElement("div");
+        cible.className = "date-deux-lignes";
+        cible.append(document.createElement("span"), document.createElement("span"));
+        cible.lastElementChild.className = "heure";
+        source.after(cible);
+        source.classList.add("date-source");
+      }
+      const [jour, heure] = cible.children;
+      if (jour.textContent !== m[1]) jour.textContent = m[1];
+      if (heure.textContent !== m[2]) heure.textContent = m[2];
+    });
+  }
+
+  couper();
+  new MutationObserver(couper).observe(document.body, { childList: true, subtree: true, characterData: true });
+})();
+
+(() => {
+  const boutons = () => [...document.querySelectorAll("#myTab > li:not(.menu-entete) > button")];
+  const slug = (t) => t.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, "-");
+
+  function marquer(actif) {
+    boutons().forEach((b) => b.classList.toggle("onglet-actif", b === actif));
+  }
+
+  function depuisAdresse() {
+    const liste = boutons();
+    if (!liste.length) return;
+    if (liste.some((b) => b.getAttribute("aria-selected") === "true")) {
+      marquer(liste.find((b) => b.getAttribute("aria-selected") === "true"));
+      return;
+    }
+    const ancre = decodeURIComponent(location.hash.slice(1));
+    marquer(liste.find((b) => ancre && slug(b.textContent) === slug(ancre)) || (ancre ? null : liste[0]));
+  }
+
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("#myTab > li:not(.menu-entete) > button");
+    if (b) marquer(b);
+  });
+  window.addEventListener("hashchange", depuisAdresse);
+  depuisAdresse();
+  new MutationObserver(() => { if (!document.querySelector("#myTab .onglet-actif")) depuisAdresse(); })
+    .observe(document.body, { childList: true, subtree: true });
+})();
+{% if homepage_fond_anime %}
+
+(() => {
+  const NS = "http://www.w3.org/2000/svg";
+  const COULEURS = {{ homepage_fond_couleurs | to_json }};
+  const R = 46;                    // rayon d'un hexagone, en pixels
+  const PROPORTION = {{ homepage_fond_proportion }};   // part des cellules qui s'allument
+
+  // Tirage pseudo-aléatoire à graine : même composition à chaque chargement
+  const alea = (graine) => { let s = graine; return () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646; };
+  const hexagone = (r, cx, cy) => Array.from({ length: 6 }, (_, i) => {
+    const a = -Math.PI / 2 + (i * Math.PI) / 3;
+    return `${(cx + r * Math.cos(a)).toFixed(1)},${(cy + r * Math.sin(a)).toFixed(1)}`;
+  }).join(" ");
+
+  function halo(fond, couleur, x, y, taille, opacite, d, tx, ty, s) {
+    const h = document.createElement("div");
+    h.className = "halo";
+    Object.assign(h.style, { left: x, top: y, width: taille, height: taille, background: `radial-gradient(closest-side, ${couleur}${opacite}, ${couleur}00)` });
+    h.style.setProperty("--d", d); h.style.setProperty("--tx", tx); h.style.setProperty("--ty", ty); h.style.setProperty("--s", s);
+    fond.append(h);
+  }
+
+  function construire() {
+    let fond = document.getElementById("fond-anime");
+    if (!fond) {
+      fond = document.createElement("div");
+      fond.id = "fond-anime";
+      fond.setAttribute("aria-hidden", "true");
+      document.body.prepend(fond);
+    }
+    fond.replaceChildren();
+
+    halo(fond, "#2f8f63", "-10vmax", "10vh", "70vmax", "60", "42s", "25vw", "-10vh", 1.1);
+    halo(fond, "#2a8fa0", "60vw", "-20vh", "60vmax", "50", "50s", "-20vw", "25vh", 1.15);
+    halo(fond, "#d4a05a", "50vw", "75vh", "40vmax", "20", "46s", "-15vw", "-15vh", 1.2);
+
+    // Nid d'abeilles : un seul dessin fixe
+    const w = Math.sqrt(3) * R, h = 1.5 * R;
+    const L = innerWidth + 2 * w, H = innerHeight + 2 * h;
+    const nid = document.createElementNS(NS, "svg");
+    nid.setAttribute("class", "nid");
+    const traits = document.createElementNS(NS, "g");
+    traits.setAttribute("fill", "none");
+    traits.setAttribute("stroke", "rgba(155,230,196,0.07)");
+    traits.setAttribute("stroke-width", "1");
+    nid.append(traits);
+    fond.append(nid);
+
+    const r = alea(11);
+    for (let ligne = 0; ligne * h < H; ligne++) {
+      for (let col = 0; col * w < L; col++) {
+        const cx = col * w + (ligne % 2 ? w / 2 : 0) - w / 2, cy = ligne * h - h / 2;
+        const p = document.createElementNS(NS, "polygon");
+        p.setAttribute("points", hexagone(R - 3, cx, cy));
+        traits.append(p);
+        if (r() < PROPORTION) {
+          // Cellule allumée : petit calque dont seule l'opacité varie
+          const c = document.createElement("div");
+          c.className = "cellule";
+          const marge = 12, cote = 2 * R + 2 * marge;
+          Object.assign(c.style, { left: `${cx - R - marge}px`, top: `${cy - R - marge}px`, width: `${cote}px`, height: `${cote}px` });
+          c.style.setProperty("--d", `${(4.5 + r() * 7.5).toFixed(1)}s`);
+          c.style.setProperty("--retard", `${(-r() * 12).toFixed(1)}s`);
+          c.style.setProperty("--max", (0.45 + r() * 0.5).toFixed(2));
+          const couleur = COULEURS[Math.floor(r() * COULEURS.length)];
+          const centre = R + marge;
+          c.innerHTML = `<svg xmlns="${NS}" viewBox="0 0 ${cote} ${cote}"><defs><filter id="neon" x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+            <polygon points="${hexagone(R - 3, centre, centre)}" fill="none" stroke="${couleur}" stroke-width="1.6" filter="url(#neon)"/></svg>`;
+          fond.append(c);
+        }
+      }
+    }
+
+    const voile = document.createElement("div"); voile.className = "voile";
+    const grain = document.createElement("div"); grain.className = "grain";
+    fond.append(voile, grain);
+  }
+
+  // Couches de Homepage plein écran avec un fond uni : rendues transparentes
+  function degager() {
+    const points = [[innerWidth - 4, innerHeight - 4], [innerWidth / 2, innerHeight - 4], [4, innerHeight / 2], [innerWidth / 2, 4]];
+    points.forEach(([x, y]) => document.elementsFromPoint(x, y).forEach((el) => {
+      if (el.closest("#fond-anime")) return;
+      const r = el.getBoundingClientRect();
+      // Couche d'arrière-plan : au moins la moitié de la largeur (décalée par le menu) et presque toute la hauteur
+      if (r.width < innerWidth * 0.5 || r.height < innerHeight * 0.85) return;
+      const cs = getComputedStyle(el);
+      if (cs.backgroundColor !== "rgba(0, 0, 0, 0)" || cs.backgroundImage !== "none") {
+        el.style.setProperty("background", "transparent", "important");
+      }
+    }));
+  }
+
+  construire();
+  degager();
+  [500, 2000, 5000].forEach((t) => setTimeout(degager, t));
+  let attente, attenteDegager;
+  addEventListener("resize", () => { clearTimeout(attente); attente = setTimeout(() => { construire(); degager(); }, 300); });
+  new MutationObserver(() => { clearTimeout(attenteDegager); attenteDegager = setTimeout(degager, 400); })
+    .observe(document.body, { childList: true, subtree: true });
+  new MutationObserver(() => { if (!document.getElementById("fond-anime")) construire(); })
+    .observe(document.body, { childList: true });
+})();
+{% endif %}
+
+(() => {
+  // --- Barre du haut : largeurs bloquées au maximum atteint ---
+  // Chaque bloc de mesures garde la plus grande largeur qu'il a eue : quand « 9 % » devient
+  // « 12 % », rien ne bouge. Remis à zéro quand la fenêtre change de taille.
+  const largeurs = new WeakMap();
+  let cibles = [];
+
+  function recenser() {
+    const zone = document.getElementById("information-widgets");
+    if (!zone) { cibles = []; return; }
+    const avecSaisie = (el) => el.querySelector("input") || el.closest("form");
+    cibles = [...zone.children, ...zone.querySelectorAll('[class*="flex-col"]')]
+      .filter((el) => !avecSaisie(el) && !el.closest(".date-deux-lignes"));
+  }
+
+  function bloquer() {
+    cibles.forEach((el) => {
+      const w = Math.ceil(el.getBoundingClientRect().width);
+      if (w > (largeurs.get(el) || 0)) { largeurs.set(el, w); el.style.minWidth = `${w}px`; }
+    });
+  }
+
+  let image;
+  const planifier = () => { if (!image) image = requestAnimationFrame(() => { image = 0; bloquer(); }); };
+  addEventListener("resize", () => {
+    cibles.forEach((el) => { el.style.minWidth = ""; largeurs.delete(el); });
+    setTimeout(() => { recenser(); bloquer(); }, 300);
+  });
+  new MutationObserver((mutations) => {
+    if (mutations.some((m) => m.type === "childList")) recenser();
+    planifier();
+  }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  recenser();
+  planifier();
+
+  // --- Recherche : loupe à la place du logo du moteur ---
+  function loupe() {
+    const zone = document.getElementById("information-widgets") || document.body;
+    zone.querySelectorAll('input[type="text"], input[type="search"], input:not([type])').forEach((champ) => {
+      if (champ.classList.contains("recherche-loupe")) return;
+      champ.classList.add("recherche-loupe");
+      // Le logo du moteur est un bouton placé à côté du champ, dans le bloc de la recherche
+      const bloc = champ.closest('[class*="information-widget-search"]')
+        || (champ.parentElement && champ.parentElement.parentElement) || champ.parentElement;
+      if (bloc) {
+        bloc.querySelectorAll("button").forEach((b) => { if (!b.closest("#myTab")) b.classList.add("recherche-moteur"); });
+      }
+    });
+  }
+  loupe();
+  new MutationObserver(loupe).observe(document.body, { childList: true, subtree: true });
 })();

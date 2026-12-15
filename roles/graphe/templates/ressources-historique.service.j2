@@ -1,0 +1,12 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Historique récent des mesures Glances (page Ressources)
+
+[Service]
+ExecStart=/usr/bin/python3 -I {{ graphe_home }}/.local/lib/vault-graph/ressources_historique.py {{ graphe_glances_port }} {{ graphe_historique_port }} {{ graphe_historique_duree }}
+Restart=always
+RestartSec=10
+Nice=10
+
+[Install]
+WantedBy=default.target

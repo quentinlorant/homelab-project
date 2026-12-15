@@ -35,6 +35,13 @@ server {
         add_header Cache-Control "no-store";
     }
 
+    # Historique récent des mesures (collecteur local, lecture seule)
+    location = /ressources/historique {
+        limit_except GET { deny all; }
+        proxy_pass http://127.0.0.1:{{ graphe_historique_port }}/historique;
+        add_header Cache-Control "no-store";
+    }
+
     location /glances/ {
         return 403;
     }

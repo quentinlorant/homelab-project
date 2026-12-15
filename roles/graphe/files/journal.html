@@ -14,7 +14,16 @@
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; background: var(--fond); color: var(--texte); font: 15px/1.55 var(--sans); }
-  body.apercu { background: transparent; }
+  /* Aperçu intégré à l'accueil de Homepage : fond transparent, comme les autres cartes */
+  html.apercu, body.apercu { background: transparent; }
+  /* Intégré à Homepage (onglet Veille) : le fond animé reste visible, cartes en verre dépoli */
+  html.integre, html.integre body { background: transparent; }
+  html.integre {
+    --carte: rgba(255, 255, 255, 0.05); --carte-2: rgba(255, 255, 255, 0.035);
+    --vide: rgba(255, 255, 255, 0.06); --trait: rgba(255, 255, 255, 0.09);
+  }
+  html.integre .edito, html.integre .article, html.integre .breve, html.integre .edito-semaine,
+  html.integre .chiffre, html.integre .bouton, html.integre select { -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
   a { color: inherit; text-decoration: none; }
   a:hover .titre-article { color: var(--accent); }
   a:focus-visible, button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -143,6 +152,12 @@
     .pagination .numeros, .pagination .libelle, .failles a span { display: none; }
   }
 </style>
+<script>
+  // Aperçu : fond transparent dès le premier affichage, sans flash noir
+  if (new URLSearchParams(location.search).has("apercu")) document.documentElement.classList.add("apercu");
+  // Intégré dans Homepage : fond transparent pour laisser voir le fond animé
+  if (window.parent !== window) document.documentElement.classList.add("integre");
+</script>
 </head>
 <body>
 <main id="journal" class="page" aria-live="polite"></main>
@@ -379,7 +394,7 @@
   }
 
   function afficherApercu(ed) {
-    document.body.classList.add("apercu");
+    document.documentElement.classList.add("apercu"); document.body.classList.add("apercu");
     racine.className = "";
     const articles = ed.type === "weekend" ? ed.top5 : ed.articles;
     const titre = ed.type === "weekend" ? "Édition du week-end" : `N°${ed.numero} · ${dateLongue(ed.date)}`;
@@ -429,7 +444,7 @@
       racine.replaceChildren(modeApercu
         ? el("div", { class: "apercu-pied" }, "Aucune édition pour le moment.")
         : el("p", { class: "vide" }, "Aucune édition pour le moment. La première paraîtra le prochain jour ouvré à 7 h."));
-      if (modeApercu) document.body.classList.add("apercu");
+      if (modeApercu) { document.documentElement.classList.add("apercu"); document.body.classList.add("apercu"); }
       return;
     }
     const demandee = params.get("edition");

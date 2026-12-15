@@ -72,7 +72,9 @@
     }
     ajouter(t, valeurs) {
       this.series.forEach((s, i) => { if (valeurs[i] != null && isFinite(valeurs[i])) s.points.push([t, valeurs[i]]); });
-      const limite = Date.now() - FENETRE;
+      // On garde quelques tranches au-delà du bord gauche : la courbe sort du cadre
+      // en continu au lieu de se raccourcir d'un coup
+      const limite = Date.now() - FENETRE - 4 * TRANCHE;
       this.series.forEach((s) => { while (s.points.length && s.points[0][0] < limite) s.points.shift(); });
     }
     // Moyenne par tranches de temps alignées sur l'horloge (stables pendant le défilement),
@@ -126,9 +128,6 @@
       ({ bas, haut } = this.echelle);
       const Y = (v) => H - 6 - ((v - bas) / (haut - bas || 1)) * (H - 16);
 
-      ctx.strokeStyle = "rgba(255,255,255,0.05)"; ctx.lineWidth = 1;
-      [0.25, 0.5, 0.75].forEach((f) => { ctx.beginPath(); ctx.moveTo(0, H * f); ctx.lineTo(L, H * f); ctx.stroke(); });
-
       ctx.save();
       ctx.beginPath(); ctx.rect(0, 0, L, H); ctx.clip();
       this.series.forEach((s, n) => {
@@ -154,7 +153,17 @@
         ctx.beginPath(); trace();
         ctx.strokeStyle = s.couleur; ctx.lineWidth = 2.2; ctx.lineJoin = "round"; ctx.stroke();
       });
+      // Fondu sur le bord gauche : les vagues s'estompent au lieu d'être coupées net
+      const fondu = ctx.createLinearGradient(0, 0, L * 0.12, 0);
+      fondu.addColorStop(0, "rgba(0,0,0,1)");
+      fondu.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.globalCompositeOperation = "destination-out";
+      ctx.fillStyle = fondu;
+      ctx.fillRect(0, 0, L * 0.12, H);
       ctx.restore();
+
+      ctx.strokeStyle = "rgba(255,255,255,0.05)"; ctx.lineWidth = 1;
+      [0.25, 0.5, 0.75].forEach((f) => { ctx.beginPath(); ctx.moveTo(0, H * f); ctx.lineTo(L, H * f); ctx.stroke(); });
 
       const brutes = this.series[0].points.map((p) => p[1]);
       if (brutes.length && Date.now() - (this.dernierLibelle || 0) > 1000) {
@@ -177,21 +186,6 @@
 
   const vagues = { cpu, mem, net, temp };
   let precedent = null;
-  const CLE = "ressources-historique-v3";
-  function restaurer() {
-    try {
-      const sauve = JSON.parse(localStorage.getItem(CLE) || "{}");
-      Object.entries(vagues).forEach(([nom, v]) => (sauve[nom] || []).forEach((pts, i) => { if (v.series[i]) v.series[i].points = pts.filter((p) => p[0] > Date.now() - FENETRE); }));
-    } catch (e) { /* stockage indisponible : on repart de zéro */ }
-  }
-  function memoriser() {
-    try {
-      const sauve = {};
-      Object.entries(vagues).forEach(([nom, v]) => { if (nom !== "gpu") sauve[nom] = v.series.map((x) => x.points); });
-      localStorage.setItem(CLE, JSON.stringify(sauve));
-    } catch (e) { /* ignoré */ }
-  }
-
   const carteGpu = $("div", "carte");
   carteGpu.append($("div", "titre", "Carte graphique"), $("div", "inactif", "Disponible après l'installation du pilote NVIDIA."));
   grille.append(carteGpu);
@@ -229,13 +223,8 @@
     });
   }
 
-  async function mesurer() {
-    const t = Date.now();
-    try {
-      let [c, m, n, s, f, g] = await Promise.all([
-        lire("cpu"), lire("mem"), lire("network"), lire("sensors").catch(() => []),
-        lire("fs").catch(() => []), lire("gpu").catch(() => []),
-      ]);
+  // Une mesure (en direct ou rejouée depuis l'historique du serveur)
+  function traiter(t, c, m, n, s, g) {
       cpu.ajouter(t, [c.total]); cpu.afficher(pct(c.total), "%");
       mem.ajouter(t, [m.percent]); mem.afficher(pct(m.percent), `% · ${octets(m.used)} / ${octets(m.total)}`);
 
@@ -251,7 +240,6 @@
       }
       const sonde = liste(s).find((x) => x.label === SONDE);
       if (sonde) { temp.ajouter(t, [sonde.value]); temp.afficher(`${Math.round(sonde.value)}`, "°C"); }
-      majDisques(f);
 
       g = liste(g);
       const nvidia = g.find((x) => /nvidia|geforce|rtx/i.test(x.name || ""));
@@ -261,11 +249,31 @@
         gpu.ajouter(t, [g[0].proc, g[0].mem]);
         gpu.afficher(pct(g[0].proc || 0), `% · mém. ${pct(g[0].mem || 0)} %${g[0].temperature != null ? ` · ${g[0].temperature} °C` : ""}`);
       }
+  }
+
+  async function mesurer() {
+    const t = Date.now();
+    try {
+      const [c, m, n, s, f, g] = await Promise.all([
+        lire("cpu"), lire("mem"), lire("network"), lire("sensors").catch(() => []),
+        lire("fs").catch(() => []), lire("gpu").catch(() => []),
+      ]);
+      traiter(t, c, m, n, s, g);
+      majDisques(f);
       document.getElementById("pied").textContent = `En direct · mesures Glances toutes les ${INTERVALLE / 1000} s`;
     } catch (e) {
       document.getElementById("pied").textContent = "Mesures indisponibles : vérifier Glances et le relais /glances/.";
     }
-    memoriser();
+  }
+
+  // Les dernières minutes, gardées par le serveur : les courbes sont pleines dès l'ouverture
+  async function prechauffer() {
+    try {
+      const r = await fetch("ressources/historique", { cache: "no-store" });
+      if (!r.ok) return;
+      const { mesures } = await r.json();
+      (mesures || []).forEach((x) => traiter(x.t, x.cpu, x.mem, x.network, x.sensors, x.gpu));
+    } catch (e) { /* historique indisponible : les courbes démarrent à l'ouverture */ }
   }
 
   function animer() {
@@ -273,8 +281,7 @@
     requestAnimationFrame(animer);
   }
 
-  restaurer();
-  mesurer(); setInterval(mesurer, INTERVALLE);
+  prechauffer().finally(() => { mesurer(); setInterval(mesurer, INTERVALLE); });
   requestAnimationFrame(animer);
 })();
 </script>

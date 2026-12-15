@@ -25,3 +25,307 @@ iframe[name="journal"] {
   height: calc(100vh - 13rem) !important;
   min-height: 560px;
 }
+
+/* Barre de recherche : occupe la place libérée dans la barre du haut */
+.information-widget-search {
+  flex: 1 1 18rem !important;
+  min-width: 14rem;
+  max-width: 44rem !important;
+}
+.information-widget-search form,
+.information-widget-search input {
+  width: 100% !important;
+  max-width: none !important;
+}
+
+/* Date sur deux lignes (custom.js) : jour et date, puis l'heure */
+.date-source { display: none !important; }
+.date-deux-lignes {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.date-deux-lignes .heure { font-weight: 600; }
+
+/* Recherche : champ en verre dépoli avec une loupe, sans le logo du moteur (custom.js) */
+.recherche-moteur { display: none !important; }
+input.recherche-loupe {
+  height: 2.5rem !important;
+  padding: 0 1rem 0 2.6rem !important;
+  border-radius: 12px !important;
+  border: 1px solid rgba(155, 230, 196, 0.16) !important;
+  background-color: rgba(255, 255, 255, 0.05) !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23cbd5e1' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0'/%3E%3Cpath d='M21 21l-6 -6'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: 0.9rem center !important;
+  background-size: 1.1rem !important;
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  color: #e6ece9 !important;
+  font-size: 0.9rem !important;
+  box-shadow: none !important;
+  outline: none !important;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+input.recherche-loupe::placeholder { color: rgba(230, 236, 233, 0.45) !important; }
+input.recherche-loupe:hover { border-color: rgba(155, 230, 196, 0.3) !important; }
+input.recherche-loupe:focus {
+  border-color: rgba(70, 192, 140, 0.75) !important;
+  background-color: rgba(255, 255, 255, 0.08) !important;
+  box-shadow: 0 0 0 3px rgba(70, 192, 140, 0.18), 0 0 18px rgba(70, 192, 140, 0.15) !important;
+}
+
+/* ===== Menu latéral (écrans larges) =====
+   La barre d'onglets de Homepage (#myTab) devient une colonne fixe à gauche ;
+   le contenu est décalé d'autant. custom.js ajoute le bouton « Réduire » et
+   mémorise l'état replié. Sous 1025 px, les onglets restent en haut. */
+@media (min-width: 1025px) {
+  body {
+    padding-left: calc({{ homepage_menu_largeur }} + 2rem) !important;
+    transition: padding-left 0.25s ease;
+  }
+  body.menu-replie {
+    padding-left: calc({{ homepage_menu_largeur_replie }} + 2rem) !important;
+  }
+
+  #myTab {
+    position: fixed !important;
+    top: 1rem;
+    bottom: 1rem;
+    left: 1rem;
+    width: {{ homepage_menu_largeur }} !important;
+    margin: 0 !important;
+    padding: 0.75rem !important;
+    display: flex !important;
+    flex-direction: column !important;
+    flex-wrap: nowrap !important;
+    gap: 0.25rem;
+    overflow-y: auto;
+    z-index: 100;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.04) !important;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    transition: width 0.25s ease;
+  }
+  body.menu-replie #myTab {
+    width: {{ homepage_menu_largeur_replie }} !important;
+  }
+
+  #myTab > li {
+    width: 100% !important;
+    flex: 0 0 auto !important;
+    margin: 0 !important;
+  }
+
+  #myTab > li:not(.menu-entete) > button,
+  #myTab > li:not(.menu-entete) > a {
+    width: 100%;
+    display: flex !important;
+    align-items: center;
+    justify-content: flex-start !important;
+    gap: 0.25rem;
+    padding: 0.65rem 0.85rem !important;
+    border-radius: 10px !important;
+    text-align: left;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+
+  #myTab .onglet-icone {
+    font-size: 1.3em;
+    margin-right: 0.5em;
+  }
+
+  /* En-tête du menu : titre et bouton de repli */
+  #myTab > li.menu-entete {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.25rem 0.35rem 0.75rem;
+    margin-bottom: 0.35rem !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .menu-titre {
+    font-size: 1.05rem;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .menu-titre i { margin-right: 0.45em; font-size: 1.25em; vertical-align: -0.15em; }
+  .menu-bascule {
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 8px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    opacity: 0.75;
+    cursor: pointer;
+  }
+  .menu-bascule:hover { opacity: 1; background: rgba(255, 255, 255, 0.08); }
+  .menu-bascule i { font-size: 1.2rem; }
+
+  /* Menu replié : icônes seules, centrées */
+  body.menu-replie .onglet-texte,
+  body.menu-replie .menu-titre { display: none; }
+  body.menu-replie #myTab > li.menu-entete { justify-content: center; padding-left: 0; padding-right: 0; }
+  body.menu-replie #myTab > li:not(.menu-entete) > button,
+  body.menu-replie #myTab > li:not(.menu-entete) > a { justify-content: center !important; padding-left: 0 !important; padding-right: 0 !important; }
+  body.menu-replie #myTab .onglet-icone { margin-right: 0; }
+}
+
+/* Onglets : survol et onglet actif (menu latéral comme barre du bas) */
+#myTab > li:not(.menu-entete) > button {
+  position: relative;
+  transition: background-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
+}
+#myTab > li:not(.menu-entete) > button:hover {
+  background: rgba(255, 255, 255, 0.09) !important;
+}
+#myTab > li:not(.menu-entete) > button[aria-selected="true"],
+#myTab > li:not(.menu-entete) > button.onglet-actif {
+  background: {{ homepage_menu_couleur_active }} !important;
+  color: #fff !important;
+  font-weight: 600;
+}
+#myTab > li:not(.menu-entete) > button[aria-selected="true"] .onglet-icone,
+#myTab > li:not(.menu-entete) > button.onglet-actif .onglet-icone {
+  opacity: 1;
+}
+
+@media (min-width: 1025px) {
+  #myTab > li:not(.menu-entete) > button:hover { transform: translateX(3px); }
+  /* Repère vertical devant l'onglet actif */
+  #myTab > li:not(.menu-entete) > button[aria-selected="true"]::before,
+  #myTab > li:not(.menu-entete) > button.onglet-actif::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 22%;
+    bottom: 22%;
+    width: 3px;
+    border-radius: 3px;
+    background: {{ homepage_menu_couleur_repere }};
+  }
+}
+
+/* Écrans moyens (demi-écran, tablette) : en-tête du menu inutile, les onglets restent en haut */
+@media (max-width: 1024px) {
+  #myTab > li.menu-entete { display: none !important; }
+}
+
+/* Téléphone : barre d'onglets fixée en bas de l'écran, icône au-dessus du nom */
+@media (max-width: 640px) {
+  body {
+    padding-bottom: calc(4.5rem + env(safe-area-inset-bottom)) !important;
+  }
+  #myTab {
+    position: fixed !important;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1000;
+    margin: 0 !important;
+    padding: 0.35rem 0.35rem calc(0.35rem + env(safe-area-inset-bottom)) !important;
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    gap: 0.15rem;
+    background: rgba(5, 14, 11, 0.75) !important;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(16px);
+  }
+  #myTab > li:not(.menu-entete) {
+    flex: 1 1 0 !important;
+    min-width: 0;
+    margin: 0 !important;
+  }
+  #myTab > li:not(.menu-entete) > button {
+    width: 100%;
+    margin: 0 !important;
+    display: flex !important;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.15rem;
+    padding: 0.4rem 0.1rem !important;
+    border-radius: 10px !important;
+    font-size: 0.62rem;
+    line-height: 1.1;
+  }
+  #myTab .onglet-icone {
+    font-size: 1.35rem;
+    margin: 0 !important;
+  }
+  #myTab .onglet-texte {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+{% if homepage_fond_anime %}
+/* ===== Fond animé « Réseau » =====
+   Nid d'abeilles discret sur fond nuit tirant sur le vert ; quelques cellules s'allument
+   tour à tour (verts et cuivre), trois halos flous dérivent derrière, avec voile et grain.
+   Seules l'opacité et les transformations sont animées : chaque cellule allumée est un
+   petit calque dont la lueur est calculée une fois, puis simplement fondu par la carte
+   graphique. Calque construit par custom.js ; immobile si le système demande moins d'animations. */
+#fond-anime {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background: radial-gradient(120% 90% at 50% 0%, #0a1a15 0%, #050c0a 60%, #030807 100%);
+}
+#fond-anime .halo {
+  position: absolute;
+  border-radius: 50%;
+  will-change: transform;
+  animation: fond-derive var(--d) ease-in-out infinite alternate;
+}
+#fond-anime .nid {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#fond-anime .cellule {
+  position: absolute;
+  opacity: 0.05;
+  will-change: opacity;
+  animation: fond-pulse var(--d) ease-in-out infinite;
+  animation-delay: var(--retard);
+}
+#fond-anime .cellule svg { display: block; width: 100%; height: 100%; overflow: visible; }
+#fond-anime .voile {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(3, 8, 7, 0) 40%, rgba(3, 8, 7, 0.55) 100%);
+}
+#fond-anime .grain {
+  position: absolute;
+  inset: 0;
+  opacity: 0.05;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+@keyframes fond-derive { to { transform: translate(var(--tx), var(--ty)) scale(var(--s)); } }
+@keyframes fond-pulse { 0%, 100% { opacity: 0.05; } 50% { opacity: var(--max); } }
+
+@media (prefers-reduced-motion: reduce) {
+  #fond-anime .halo, #fond-anime .cellule { animation: none; }
+  #fond-anime .cellule { opacity: calc(var(--max) * 0.6); }
+}
+{% endif %}

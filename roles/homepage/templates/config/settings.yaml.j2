@@ -3,7 +3,7 @@ title: {{ homepage_title }}
 language: fr
 theme: {{ homepage_theme }}
 color: {{ homepage_color }}
-{% if homepage_background %}
+{% if homepage_background and not homepage_fond_anime %}
 background: {{ homepage_background }}
 {% endif %}
 cardBlur: {{ homepage_card_blur }}
@@ -23,17 +23,23 @@ quicklaunch:
 # L'ordre des groupes définit l'ordre des onglets
 layout:
   # --- Accueil ---
+  # Base de connaissances (un graphe par vault, côte à côte) et Veille sur toute la largeur,
+  # Supervision et Services côte à côte entre les deux
+  Base de connaissances:
+    tab: Accueil
+    style: row
+    columns: 2
+    icon: mdi-graph-outline
   Supervision:
     tab: Accueil
     icon: mdi-heart-pulse
   Services:
     tab: Accueil
     icon: mdi-server
-  Base de connaissances:
-    tab: Accueil
-    icon: mdi-graph-outline
   Veille:
     tab: Accueil
+    style: row
+    columns: 1
     icon: mdi-newspaper-variant-outline
   Accès:
     tab: Accueil

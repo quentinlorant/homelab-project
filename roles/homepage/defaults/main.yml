@@ -19,7 +19,7 @@ homepage_theme: dark
 homepage_color: slate
 # Image de fond : fichier de roles/homepage/files servi sous /images/ (vide = aucune)
 homepage_background: /images/fond.svg
-homepage_card_blur: xl
+homepage_card_blur: lg
 
 # Météo (Open-Meteo, sans clé d'API)
 homepage_weather_label: Chambéry
@@ -57,3 +57,23 @@ homepage_logos: [gatus, n8n, syncthing, obsidian, tailscale, github, ntfy, docke
 
 # Résumé de l'inventaire des versions (rôle versions), lu par Homepage depuis le serveur
 homepage_versions_api: http://127.0.0.1:8090/data/versions.json
+
+# Menu latéral (écrans de plus de 1024 px) : largeur dépliée et repliée
+homepage_menu_largeur: 15rem
+homepage_menu_largeur_replie: 4.25rem
+
+# Graphes affichés côte à côte dans l'Accueil (groupe Base de connaissances)
+homepage_graphes_vaults:
+  - { id: pro, titre: Vault pro, description: Base de connaissances }
+  - { id: knight, titre: Vault Knight, description: Campagne de jeu de rôle }
+
+# Onglet actif : fond et repère vertical (menu latéral)
+homepage_menu_couleur_active: "rgba(70, 192, 140, 0.24)"
+homepage_menu_couleur_repere: "#46c08c"
+
+# Fond animé « Réseau » : nid d'abeilles dont des cellules s'allument tour à tour ;
+# à false, Homepage affiche l'image fixe homepage_background
+homepage_fond_anime: true
+# Couleurs des cellules allumées (le cuivre revient environ 4 fois sur 10) et part des cellules allumées
+homepage_fond_couleurs: ["#46c08c", "#46c08c", "#2bb3a3", "#9be6c4", "#d4a05a", "#d4a05a", "#d4a05a", "#46c08c"]
+homepage_fond_proportion: 0.13

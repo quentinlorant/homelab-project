@@ -54,17 +54,19 @@
         showStats: true
 
 - Base de connaissances:
-    - Graphe du vault pro:
+{% for vault in homepage_graphes_vaults %}
+    - {{ vault.titre }}:
         icon: /images/logos/obsidian.png
-        href: {{ homepage_graphe_url }}
-        description: Notes et liens en 3D
+        href: {{ homepage_graphe_url }}/?vault={{ vault.id }}
+        description: {{ vault.description }}
         siteMonitor: http://127.0.0.1:8090/
         widget:
           type: iframe
-          name: graphe-apercu
-          src: {{ homepage_graphe_url }}/?embed=1&transparent=1&vault={{ homepage_obsidian_vault }}&v={{ homepage_version_pages['index.html'] }}
+          name: graphe-apercu-{{ vault.id }}
+          src: {{ homepage_graphe_url }}/?embed=1&transparent=1&vault={{ vault.id }}&v={{ homepage_version_pages['index.html'] }}
           classes: h-60 sm:h-60 md:h-60 lg:h-60 xl:h-60 2xl:h-72
           allowScrolling: no
+{% endfor %}
 
 - Veille:
     - Le Home-Dino:

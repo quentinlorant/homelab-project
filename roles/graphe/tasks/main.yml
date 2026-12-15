@@ -39,6 +39,15 @@
     group: "{{ graphe_user }}"
     mode: "0755"
 
+- name: Installer le collecteur de l'historique des ressources
+  ansible.builtin.copy:
+    src: ressources_historique.py
+    dest: "{{ graphe_home }}/.local/lib/vault-graph/ressources_historique.py"
+    owner: "{{ graphe_user }}"
+    group: "{{ graphe_user }}"
+    mode: "0755"
+  notify: Redémarrer l'historique des ressources
+
 - name: Installer les pages (graphe, journal, sauvegardes, supervision, ressources)
   ansible.builtin.copy:
     src: "{{ item }}"
@@ -73,6 +82,7 @@
     - vault-graph.timer
     - supervision-export.service
     - supervision-export.timer
+    - ressources-historique.service
 
 - name: Activer les minuteurs de génération
   ansible.builtin.systemd_service:
@@ -84,6 +94,18 @@
   loop:
     - vault-graph.timer
     - supervision-export.timer
+  become: true
+  become_user: "{{ graphe_user }}"
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ graphe_uid }}"
+
+- name: Activer l'historique des ressources
+  ansible.builtin.systemd_service:
+    name: ressources-historique.service
+    scope: user
+    enabled: true
+    state: started
+    daemon_reload: true
   become: true
   become_user: "{{ graphe_user }}"
   environment:

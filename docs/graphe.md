@@ -95,6 +95,8 @@ Définies dans [`roles/graphe/defaults/main.yml`](../roles/graphe/defaults/main.
 | `graphe_vaults_root` | `/srv/vaults` | dossier parent des vaults |
 | `graphe_vaults` | `pro`, `knight` | vaults représentés (identifiant et libellé) |
 | `graphe_schedule` | `*:0/15` | fréquence de régénération (`OnCalendar`) |
+| `graphe_historique_port` | `61209` | port local du collecteur d'historique des ressources |
+| `graphe_historique_duree` | `300` | durée d'historique gardée en mémoire, en secondes |
 
 ## Déploiement
 
@@ -114,7 +116,7 @@ Le rôle `homepage` est inclus pour ajouter la tuile du graphe au tableau de bor
 
 ### Page Ressources
 
-La page `ressources.html` dessine en vagues (courbes lissées, aires en dégradé) le processeur, la mémoire, la bande passante entrante et sortante, la température et l'occupation des disques, sur une fenêtre de 90 secondes (paramètre `fenetre` de l'adresse) qui glisse en continu, à environ 8 pixels par seconde, mémorisée dans le navigateur pour retrouver les courbes d'une visite à l'autre ; les mesures, relevées toutes les 2 secondes, sont moyennées par tranches de 3 secondes, lissées (moyenne pondérée sur 5 tranches) puis tracées en splines de Catmull-Rom, ce qui donne des vagues même avec des valeurs par paliers ; les courbes défilent en continu (redessinées à chaque image), les échelles s'adaptent progressivement aux valeurs et le débit réseau est calculé à partir des compteurs cumulés de l'interface. Le GPU apparaît automatiquement dès que Glances le détecte. La page lit les listes au format de Glances 5 (`{"data": [...]}`) comme de Glances 4. Les mesures passent par un **relais filtré** du serveur web (`/glances/…`, configuration `nginx.conf`) : seules les routes listées dans `graphe_glances_plugins` sont transmises, en lecture seule. Le serveur web utilise pour cela le réseau de l'hôte (`Network=host`).
+La page `ressources.html` dessine en vagues (courbes lissées, aires en dégradé) le processeur, la mémoire, la bande passante entrante et sortante, la température et l'occupation des disques, sur une fenêtre de 90 secondes (paramètre `fenetre` de l'adresse) qui glisse en continu, à environ 8 pixels par seconde, pré-remplie à l'ouverture par l'historique des 5 dernières minutes que garde en mémoire le service `ressources-historique` (collecteur Python, aucune écriture sur disque, servi par le relais `/ressources/historique`) ; les vagues s'estompent en fondu sur le bord gauche ; les mesures, relevées toutes les 2 secondes, sont moyennées par tranches de 3 secondes, lissées (moyenne pondérée sur 5 tranches) puis tracées en splines de Catmull-Rom, ce qui donne des vagues même avec des valeurs par paliers ; les courbes défilent en continu (redessinées à chaque image), les échelles s'adaptent progressivement aux valeurs et le débit réseau est calculé à partir des compteurs cumulés de l'interface. Le GPU apparaît automatiquement dès que Glances le détecte. La page lit les listes au format de Glances 5 (`{"data": [...]}`) comme de Glances 4. Les mesures passent par un **relais filtré** du serveur web (`/glances/…`, configuration `nginx.conf`) : seules les routes listées dans `graphe_glances_plugins` sont transmises, en lecture seule. Le serveur web utilise pour cela le réseau de l'hôte (`Network=host`).
 
 ### Page de supervision
 
