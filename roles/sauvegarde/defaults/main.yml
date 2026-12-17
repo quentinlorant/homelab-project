@@ -12,6 +12,7 @@ sauvegarde_sources:
   - "{{ homelab_data_root }}"
 sauvegarde_exclusions:
   - "{{ homelab_data_root }}/containers/graphe/www/data"   # recalculé toutes les 15 min
+  - "{{ homelab_data_root }}/containers/ollama/models"       # modèles, retéléchargés par le rôle ollama
   - "{{ homelab_data_root }}/backups/restauration"           # zone de restauration
 
 # Copies cohérentes des bases SQLite, faites juste avant la sauvegarde

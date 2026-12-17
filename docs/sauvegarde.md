@@ -8,7 +8,7 @@ Sauvegarde quotidienne, chiffrée et dédupliquée des données du homelab (`/sr
 |---|---|
 | Rôle Ansible | [`roles/sauvegarde`](../roles/sauvegarde) |
 | Outil | **restic** (chiffrement AES-256, déduplication, compression) |
-| Source | `/srv` : vaults, données des conteneurs, copies des bases |
+| Source | `/srv` : vaults, données des conteneurs, copies des bases (hors modèles Ollama et données recalculées) |
 | Destination | disque USB étiqueté `homelab-backup`, monté sur `/mnt/backup` |
 | Fréquence | chaque nuit vers 3 h 30, rattrapée au démarrage si manquée |
 | Rétention | 7 quotidiennes, 4 hebdomadaires, 12 mensuelles |
@@ -47,7 +47,7 @@ flowchart LR
 2. **Le script vérifie le disque** : s'il n'est pas monté, il tente de le monter ; en cas d'échec, il envoie une alerte et s'arrête.
 3. **Le dépôt restic est créé** automatiquement au premier passage.
 4. **Les bases SQLite sont copiées à chaud** avec `sqlite3 .backup`, qui produit une copie cohérente sans arrêter les services.
-5. **restic sauvegarde `/srv`** : seuls les blocs nouveaux ou modifiés sont écrits, compressés et chiffrés.
+5. **restic sauvegarde `/srv`**, sauf les chemins exclus : seuls les blocs nouveaux ou modifiés sont écrits, compressés et chiffrés.
 6. **La rétention est appliquée** (`forget --prune`) et, le dimanche, l'intégrité du dépôt est vérifiée (`check`).
 7. **Toute erreur** interrompt le script et envoie une notification ntfy prioritaire.
 8. **Un état est publié** à chaque passage (`sauvegarde.json` : résultat, dernière réussite, durée, instantanés récents, taille du dépôt, espace libre). L'onglet Sauvegardes de Homepage l'affiche ; en cas d'échec, les dernières informations connues sont conservées.
@@ -70,7 +70,7 @@ flowchart LR
 - **Disque identifié par son étiquette** (`LABEL=homelab-backup`) et non par un nom de périphérique (`/dev/sdb`), qui peut changer d'un démarrage à l'autre.
 - **`nofail` dans fstab** : l'absence du disque ne bloque jamais le démarrage du serveur.
 - **Exécution en root** : la sauvegarde lit l'ensemble de `/srv` quels que soient les droits des fichiers. Les secrets (`/etc/restic`) ne sont lisibles que par root.
-- **Exclusions** : les données du graphe, recalculées en permanence, et la zone de restauration.
+- **Exclusions** : les données du graphe, recalculées en permanence, les modèles Ollama (`/srv/containers/ollama/models`, plusieurs Go), que le rôle `ollama` retélécharge, et la zone de restauration.
 - **Désactivée par défaut** : le rôle peut être déployé avant que le disque soit prêt.
 - **Limite connue** : le disque est branché en permanence sur le serveur. Il protège contre une panne, une erreur ou une suppression, mais pas contre un sinistre (vol, incendie) ni contre un logiciel malveillant qui atteindrait le serveur. Une seconde copie hors site compléterait la règle 3-2-1.
 
@@ -85,7 +85,7 @@ Définies dans [`roles/sauvegarde/defaults/main.yml`](../roles/sauvegarde/defaul
 | `sauvegarde_point_montage` | `/mnt/backup` | point de montage |
 | `sauvegarde_depot` | `/mnt/backup/restic` | dépôt restic |
 | `sauvegarde_sources` | `/srv` | données sauvegardées |
-| `sauvegarde_exclusions` | données du graphe, zone de restauration | chemins exclus |
+| `sauvegarde_exclusions` | données du graphe, modèles Ollama, zone de restauration | chemins exclus |
 | `sauvegarde_sqlite` | n8n, Gatus | bases copiées avant sauvegarde |
 | `sauvegarde_horaire` | `*-*-* 03:30:00` | heure de passage (`OnCalendar`) |
 | `sauvegarde_garder_*` | 7 / 4 / 12 | rétention quotidienne, hebdomadaire, mensuelle |
