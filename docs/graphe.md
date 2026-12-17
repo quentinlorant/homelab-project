@@ -45,7 +45,7 @@ flowchart LR
 2. **Le générateur parcourt chaque vault** et relève, pour chaque note : son titre, son dossier de premier niveau, ses tags et les liens qu'elle contient.
 3. **Les liens sont résolus comme dans Obsidian** : par nom de note, ou par chemin quand il est précisé. Un lien vers une note qui n'existe pas encore crée une sphère grise « note à créer ».
 4. **Un fichier JSON par vault** est écrit de façon atomique dans le dossier servi par nginx, ainsi qu'un index des vaults disponibles.
-5. **La page web** charge ces fichiers et dessine le graphe : taille des sphères selon le nombre de liens, couleur selon le dossier, particules qui suivent le sens des liens au survol.
+5. **La page web** charge ces fichiers et dessine le graphe : taille des sphères selon le nombre de liens, couleur selon le dossier, particules qui suivent le sens des liens au survol et sur la note sélectionnée, rotation lente au repos.
 6. **Homepage** propose une tuile qui ouvre le graphe.
 
 ## Outils utilisés
@@ -110,7 +110,8 @@ Le rôle `homepage` est inclus pour ajouter la tuile du graphe au tableau de bor
 
 - **Faire glisser** pour tourner, **molette** pour zoomer, **clic droit** pour déplacer.
 - **Survoler** une sphère : titre, dossier, nombre de liens, tags, et mise en évidence de ses voisins.
-- **Cliquer** une sphère : la caméra se centre dessus.
+- **Cliquer** une sphère : la caméra zoome dessus, une fiche reste affichée (titre, dossier, liens, tags et liste des notes liées, cliquables) et ses liens restent mis en évidence. **Clic sur le fond**, **Échap** ou la croix de la fiche : retour à la vue d'ensemble.
+- **Au repos**, le graphe tourne lentement sur lui-même (un tour en 90 secondes). La rotation s'arrête dès qu'une sphère est survolée ou sélectionnée, ou qu'on manipule le graphe, et reprend après 6 secondes sans action.
 - **Rechercher** une note par son titre dans le champ prévu.
 - `?vault=knight` dans l'adresse ouvre directement un vault ; `?embed=1` masque le panneau et `?transparent=1` rend le fond transparent, pour une intégration dans une autre page (Homepage).
 

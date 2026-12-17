@@ -6,12 +6,12 @@ Journal de veille informatique publié chaque matin dans Homepage. n8n collecte 
 
 | | |
 |---|---|
-| Rôles Ansible | [`roles/n8n`](../roles/n8n) (dossier, configuration, purge), [`roles/graphe`](../roles/graphe) (page), [`roles/homepage`](../roles/homepage) (onglet Veille) |
+| Rôles Ansible | [`roles/n8n`](../roles/n8n) (dossier, configuration, purge), [`roles/graphe`](../roles/graphe) (page), [`roles/homepage`](../roles/homepage) (onglet Home-Dino) |
 | Workflows | dépôt séparé `n8n-workflow` : édition quotidienne, édition du week-end, notification de midi |
 | Sources | les 7 rubriques « Actualités » d'IT-Connect (flux RSS) |
 | Analyse | Ollama, modèle `ministral-3:8b`, sur le GPU |
 | Données | `/srv/containers/veille` : `config/` (privé), `public/editions/` et `public/images/` |
-| Lecture | onglet Veille de Homepage, `http://homelab-project:8090/journal.html` (réseau local et Tailscale, téléphone compris) |
+| Lecture | onglet Home-Dino de Homepage, `http://homelab-project:8090/journal.html` (réseau local et Tailscale, téléphone compris) |
 | Rythme | édition du lundi au vendredi à 7 h, édition du week-end le samedi à 7 h, notification à midi |
 | Conservation | 14 jours, éditions et images |
 
@@ -35,7 +35,7 @@ flowchart LR
         PUB[("veille/public<br/>éditions JSON + images")]
         PURGE["veille-purge.timer<br/>plus de 14 jours"]
         NGX["Serveur web graphe<br/>journal.html"]
-        HP["Homepage<br/>onglet Veille"]
+        HP["Homepage<br/>onglet Home-Dino"]
     end
 
     TEL["Téléphone<br/>Tailscale"]
@@ -103,7 +103,7 @@ Chaque article indique sa rubrique d'origine, sa catégorie et son score avec so
 | **Ollama** (`ministral-3:8b`) | résumés, classement, notation et éditos, en local sur le GPU |
 | **IT-Connect** | source des articles (flux RSS des rubriques « Actualités ») |
 | **nginx** (rôle `graphe`) | service de la page et des données, en lecture seule |
-| **Homepage** | intégration dans l'onglet Veille et tuile de l'accueil |
+| **Homepage** | intégration dans l'onglet Home-Dino et tuile Veille de l'accueil |
 | **ntfy** | notification de midi sur le téléphone |
 | **systemd** | purge quotidienne des éditions de plus de 14 jours |
 | **Ansible** | dossiers, configuration, purge et pages |

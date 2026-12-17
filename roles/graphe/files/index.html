@@ -27,6 +27,28 @@
   body.embed #legend { bottom: 8px; left: 8px; padding: 6px 10px; }
   .label { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px; font-size: 12px; color: var(--text); }
   .label small { color: var(--muted); }
+
+  /* Fiche de la note sélectionnée : reste affichée tant que la note est sélectionnée */
+  #fiche { top: 14px; right: 14px; width: 280px; max-height: calc(100% - 28px); overflow-y: auto; display: none; }
+  #fiche.visible { display: block; animation: apparition 0.25s ease; }
+  @keyframes apparition { from { opacity: 0; transform: translateY(-6px); } }
+  #fiche .entete { display: flex; align-items: flex-start; gap: 8px; }
+  #fiche .pastille { flex: 0 0 auto; width: 10px; height: 10px; border-radius: 50%; margin-top: 6px; }
+  #fiche h2 { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.35; flex: 1; word-break: break-word; }
+  #fiche .fermer { flex: 0 0 auto; border: 0; padding: 0 4px; font-size: 18px; line-height: 1; color: var(--muted); }
+  #fiche .fermer:hover { color: var(--text); }
+  #fiche .meta { color: var(--muted); font-size: 12px; margin: 4px 0 0 18px; }
+  #fiche .tags { margin: 6px 0 0 18px; display: flex; flex-wrap: wrap; gap: 4px; }
+  #fiche .tags span { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: rgba(255, 255, 255, 0.07); color: var(--muted); }
+  #fiche h3 { margin: 12px 0 6px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+  #fiche .liens { display: flex; flex-direction: column; gap: 2px; }
+  #fiche .liens button { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; border: 0; border-radius: 6px; padding: 4px 6px; font-size: 13px; }
+  #fiche .liens button:hover { background: rgba(255, 255, 255, 0.07); }
+  #fiche .liens i { flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%; }
+  #fiche .aide { margin-top: 10px; font-size: 11px; color: var(--muted); }
+  body.embed #fiche { top: 8px; right: 8px; width: 230px; padding: 10px 12px; font-size: 12px; }
+  body.embed #fiche h2 { font-size: 13px; }
+  @media (max-width: 640px) { #fiche { left: 14px; right: 14px; width: auto; top: auto; bottom: 14px; max-height: 45%; } }
 </style>
 </head>
 <body>
@@ -42,6 +64,7 @@
 </div>
 <div id="legend" class="panel"></div>
 <div id="message" class="panel"></div>
+<div id="fiche" class="panel" aria-live="polite"></div>
 
 <script src="https://unpkg.com/3d-force-graph@1"></script>
 <script>
@@ -57,7 +80,9 @@
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const linkEnd = (end) => (typeof end === "object" ? end.id : end);
 
-  let current = null, colors = {}, neighbours = new Map(), hovered = null, nodesById = new Map();
+  let current = null, colors = {}, neighbours = new Map(), hovered = null, selected = null, nodesById = new Map();
+  // Note mise en avant : celle survolée, sinon celle sélectionnée (clic)
+  const focus = () => hovered || selected;
 
   const Graph = ForceGraph3D()(el("graph"))
     .backgroundColor(transparent ? "rgba(0,0,0,0)" : "#0f1115")
@@ -73,27 +98,87 @@
     .linkDirectionalParticles((l) => (isHighlighted(l) ? 3 : 0))
     .linkDirectionalParticleWidth(2)
     .linkDirectionalParticleSpeed(0.006)
-    .onNodeHover((n) => { hovered = n || null; el("graph").style.cursor = n ? "pointer" : "default"; refresh(); })
+    .onNodeHover((n) => { hovered = n || null; el("graph").style.cursor = n ? "pointer" : "default"; activite(); refresh(); })
     .onNodeClick(focusNode)
-    .onBackgroundClick(() => { hovered = null; refresh(); });
+    .onBackgroundClick(() => deselectionner());
 
+  const couleurNote = (n) => (n.missing ? MISSING_COLOR : colors[n.group]);
   function nodeColor(n) {
-    if (hovered && n !== hovered && !(neighbours.get(hovered.id) || new Set()).has(n.id)) return "#2c313c";
-    return n.missing ? MISSING_COLOR : colors[n.group];
+    const f = focus();
+    if (f && n !== f && !(neighbours.get(f.id) || new Set()).has(n.id)) return "#2c313c";
+    return couleurNote(n);
   }
   function isHighlighted(l) {
-    return hovered && (linkEnd(l.source) === hovered.id || linkEnd(l.target) === hovered.id);
+    const f = focus();
+    return f && (linkEnd(l.source) === f.id || linkEnd(l.target) === f.id);
   }
   function refresh() {
     Graph.nodeColor(Graph.nodeColor()).linkColor(Graph.linkColor()).linkWidth(Graph.linkWidth())
       .linkDirectionalParticles(Graph.linkDirectionalParticles());
   }
+  // Sélection d'une note : zoom dessus, fiche épinglée, liens mis en évidence ; la rotation s'arrête
   function focusNode(n) {
     const distance = 90;
     const ratio = 1 + distance / Math.max(Math.hypot(n.x, n.y, n.z), 1);
     Graph.cameraPosition({ x: n.x * ratio, y: n.y * ratio, z: n.z * ratio }, n, 1200);
-    hovered = n; refresh();
+    selected = n;
+    afficherFiche(n);
+    activite();
+    refresh();
   }
+
+  function deselectionner() {
+    if (!selected) return;
+    selected = null;
+    el("fiche").classList.remove("visible");
+    refresh();
+    Graph.zoomToFit(1200, 40);
+    activite();
+  }
+
+  function afficherFiche(n) {
+    const fiche = el("fiche");
+    const voisins = [...(neighbours.get(n.id) || [])].map((id) => nodesById.get(id)).filter(Boolean)
+      .sort((a, b) => b.degree - a.degree || a.name.localeCompare(b.name, "fr"));
+    fiche.innerHTML = `
+      <div class="entete"><i class="pastille" style="background:${couleurNote(n)}"></i><h2>${esc(n.name)}</h2>
+        <button class="fermer" type="button" title="Fermer (Échap)" aria-label="Fermer">×</button></div>
+      <div class="meta">${n.missing ? "Note à créer" : esc(n.group)} · ${n.degree} lien${n.degree > 1 ? "s" : ""}</div>
+      ${n.tags.length ? `<div class="tags">${n.tags.map((t) => `<span>#${esc(t)}</span>`).join("")}</div>` : ""}
+      ${voisins.length ? `<h3>Notes liées</h3><div class="liens">${voisins.map((v) =>
+        `<button type="button" data-id="${esc(v.id)}"><i style="background:${couleurNote(v)}"></i>${esc(v.name)}</button>`).join("")}</div>` : ""}
+      <div class="aide">Clic sur le fond ou Échap pour revenir à la vue d'ensemble</div>`;
+    fiche.querySelector(".fermer").addEventListener("click", deselectionner);
+    fiche.querySelectorAll(".liens button").forEach((b) => b.addEventListener("click", () => {
+      const v = nodesById.get(b.dataset.id);
+      if (v) focusNode(v);
+    }));
+    fiche.classList.add("visible");
+  }
+
+  // Rotation automatique : le graphe tourne lentement tant que personne ne l'utilise
+  // (aucune note sélectionnée ni survolée, aucune action depuis quelques secondes)
+  const PAUSE = 6000;                       // délai sans action avant la reprise, en millisecondes
+  const TOUR = 90;                          // durée d'un tour complet, en secondes
+  let derniereAction = 0, precedent = 0;
+  function activite() { derniereAction = performance.now(); }
+  ["pointerdown", "wheel", "touchstart", "keydown"].forEach((evt) =>
+    el("graph").addEventListener(evt, activite, { passive: true }));
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") deselectionner(); });
+  // Souris sortie du graphe (ou du cadre de Homepage) : plus aucune note survolée
+  el("graph").addEventListener("mouseleave", () => { if (hovered) { hovered = null; refresh(); } });
+  function tourner(t) {
+    const dt = precedent ? (t - precedent) / 1000 : 0;
+    precedent = t;
+    if (!selected && !hovered && t - derniereAction > PAUSE && Graph.graphData().nodes.length) {
+      // Rotation autour du point que regarde la caméra (le centre du graphe)
+      const p = Graph.camera().position, c = Graph.controls().target;
+      const a = (2 * Math.PI * dt) / TOUR, dx = p.x - c.x, dz = p.z - c.z;
+      Graph.cameraPosition({ x: c.x + dx * Math.cos(a) - dz * Math.sin(a), y: p.y, z: c.z + dx * Math.sin(a) + dz * Math.cos(a) }, { x: c.x, y: c.y, z: c.z });
+    }
+    requestAnimationFrame(tourner);
+  }
+  requestAnimationFrame(tourner);
   function showMessage(text) {
     el("message").textContent = text;
     el("message").style.display = text ? "block" : "none";
@@ -121,7 +206,8 @@
     neighbours = new Map(data.nodes.map((n) => [n.id, new Set()]));
     data.links.forEach((l) => { neighbours.get(l.source).add(l.target); neighbours.get(l.target).add(l.source); });
     nodesById = new Map(data.nodes.map((n) => [n.id, n]));
-    hovered = null;
+    hovered = null; selected = null;
+    el("fiche").classList.remove("visible");
     Graph.graphData(data);
 
     const legend = el("legend");

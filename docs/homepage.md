@@ -71,7 +71,7 @@ La page est organisée en **six onglets**. L'en-tête (ressources, météo, date
 | Supervision | page de supervision maison : état de chaque contrôle Gatus, barres d'historique, temps de réponse |
 | Ressources | page maison : vagues du processeur, de la mémoire, de la bande passante et de la température, jauges des disques, GPU dès qu'il est détecté ([Glances](glances.md)) |
 | Sauvegardes | état de la dernière sauvegarde, instantanés récents, taille du dépôt, espace libre ([Sauvegarde](sauvegarde.md)) |
-| Veille | journal « Le Home-Dino » ([Veille](veille.md)) |
+| Home-Dino | journal « Le Home-Dino » ([Veille](veille.md)) |
 | Graphe | graphe 3D de tous les vaults, avec recherche |
 
 Les onglets sont définis dans `settings.yaml` : chaque groupe de services est rattaché à un onglet (`tab`), et l'ordre des groupes fixe l'ordre des onglets. Les cadres intégrés en plein format (adresse contenant `grand=1`) sont agrandis par `custom.css`, et `custom.js` ajoute une icône Tabler devant chaque onglet (variable `homepage_onglets_icones`).
