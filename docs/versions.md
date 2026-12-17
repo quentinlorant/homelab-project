@@ -63,7 +63,7 @@ flowchart LR
 
 ## Choix techniques
 
-- **Un état par composant, pas d'action** : l'inventaire informe, il n'installe rien. Les mises à jour restent faites par `unattended-upgrades` (système) et `podman-auto-update` (conteneurs), chaque nuit.
+- **Un état par composant, pas d'action** : l'inventaire informe, il n'installe rien. Chaque nuit, `unattended-upgrades` applique les correctifs de sécurité d'Ubuntu et `podman-auto-update` met à jour les conteneurs. Les autres mises à jour du système se font à la main : aucun rôle Ansible ne les applique.
 - **Deux signaux pour les conteneurs** : la release GitHub dit qu'une version existe, `podman auto-update` dit que l'image correspondante est disponible. Une version publiée dont l'image n'existe pas encore est signalée comme telle.
 - **Version déduite pour les images minimales** : certaines images (Gatus) ne contiennent ni commande de version ni étiquette. Si `podman auto-update` confirme que l'image en service est la plus récente, sa version est celle de la dernière release ; la page l'indique.
 - **Mises à jour système distinguées** : seuls les correctifs de sécurité d'Ubuntu sont appliqués automatiquement. La page indique combien de paquets en attente en relèvent, et ce qui demande un `sudo apt upgrade` (dépôts Tailscale et NVIDIA, mises à jour non liées à la sécurité).

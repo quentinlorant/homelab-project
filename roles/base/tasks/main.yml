@@ -14,11 +14,12 @@
   community.general.timezone:
     name: "{{ homelab_timezone }}"
 
-- name: Mettre à jour le cache apt et les paquets
+# Les paquets ne sont pas mis à niveau ici : les correctifs de sécurité sont appliqués par
+# unattended-upgrades (rôle securite), le reste à la main avec sudo apt upgrade
+- name: Mettre à jour le cache apt
   ansible.builtin.apt:
     update_cache: true
     cache_valid_time: 3600
-    upgrade: safe
 
 - name: Installer les paquets de base
   ansible.builtin.apt:
