@@ -1,6 +1,6 @@
 # Syncthing
 
-Synchronisation pair à pair des vaults Obsidian entre le serveur, le poste Linux et le téléphone. Le serveur, toujours allumé, sert de point de rendez-vous : chaque appareil s'y synchronise, même quand les autres sont éteints.
+Synchronisation pair à pair des vaults Obsidian entre le serveur et le poste Linux. Le téléphone est prévu, mais pas encore relié. Le serveur, toujours allumé, sert de point de rendez-vous : chaque appareil s'y synchronise, même quand les autres sont éteints.
 
 ## En bref
 
@@ -31,7 +31,7 @@ flowchart LR
         OBP["Obsidian"]
     end
 
-    subgraph TEL["Téléphone"]
+    subgraph TEL["Téléphone (prévu)"]
         STT["Syncthing"]
         OBT["Obsidian"]
     end
@@ -41,9 +41,9 @@ flowchart LR
     STS <--> CFG
 
     STS <-->|"LAN ou Tailscale<br/>chiffré (TLS)"| STP
-    STS <-->|"LAN ou Tailscale<br/>chiffré (TLS)"| STT
+    STS <-.->|"prévu"| STT
     STP <--> OBP
-    STT <--> OBT
+    STT <-.-> OBT
 ```
 
 1. **Chaque vault est un dossier partagé distinct** dans Syncthing (`vault-pro`, `vault-knight`). Leur séparation est garantie par la configuration : un appareil ne reçoit que les dossiers qui lui sont explicitement partagés.
@@ -61,7 +61,7 @@ flowchart LR
 | **Podman** (rootless) + **Quadlet** | exécution du conteneur, piloté par systemd |
 | **Tailscale** | liaison entre appareils hors du réseau local |
 | **UFW** | ouverture des ports Syncthing au seul réseau local |
-| **Obsidian** | édition des notes sur le poste et le téléphone |
+| **Obsidian** | édition des notes sur le poste, et plus tard sur le téléphone |
 | **Ansible** | déploiement reproductible côté serveur |
 
 ## Choix techniques
@@ -150,6 +150,6 @@ Vérifier que les dossiers appartiennent à `ninetol` : `ls -la /srv/vaults`.
 
 ## Évolutions prévues
 
-- Tuile et supervision dans **Homepage** et **Gatus**.
+- Liaison du **téléphone** (voir « Ajout d'un appareil »).
 - Interface accessible en HTTPS derrière **Caddy**.
-- Sauvegarde automatique des vaults avec **restic**.
+- Sauvegarde automatique des vaults avec **restic** : le rôle est prêt, en attente du disque externe ([Sauvegarde](sauvegarde.md)).

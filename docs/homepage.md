@@ -23,7 +23,7 @@ flowchart LR
     end
 
     subgraph SRV["Serveur homelab-project"]
-        CFG[("/srv/containers/homepage/config<br/>settings · services · widgets<br/>docker · bookmarks")]
+        CFG[("/srv/containers/homepage/config<br/>settings · services · widgets<br/>docker · bookmarks<br/>custom.css · custom.js")]
         HP["Homepage<br/>conteneur rootless"]
         SOCK["Socket API Podman"]
         N8N["n8n :5678"]
@@ -34,7 +34,7 @@ flowchart LR
     NAV["Navigateur<br/>LAN ou Tailscale"]
     EXT["Open-Meteo · liens externes"]
 
-    ANS -- "génère les fichiers YAML" --> CFG
+    ANS -- "génère les fichiers" --> CFG
     CFG -- "rechargement automatique" --> HP
     SOCK -- "état et statistiques<br/>des conteneurs" --> HP
     HP -- "siteMonitor" --> N8N
@@ -44,7 +44,7 @@ flowchart LR
     NAV -- "port 3000" --> HP
 ```
 
-1. **Ansible génère les cinq fichiers de configuration** à partir de modèles : apparence (`settings.yaml`), tuiles des services (`services.yaml`), widgets d'en-tête (`widgets.yaml`), source des conteneurs (`docker.yaml`) et favoris (`bookmarks.yaml`).
+1. **Ansible génère les sept fichiers de configuration** à partir de modèles : apparence (`settings.yaml`), tuiles des services (`services.yaml`), widgets d'en-tête (`widgets.yaml`), source des conteneurs (`docker.yaml`), favoris (`bookmarks.yaml`), styles (`custom.css`) et comportements ajoutés (`custom.js`).
 2. **Homepage recharge ces fichiers à chaud** : une modification de la configuration ne nécessite pas de redémarrage.
 3. **L'état des conteneurs** (en marche, arrêté, CPU, mémoire) provient du **socket API de Podman**, compatible avec l'API Docker.
 4. **La disponibilité de chaque service** est testée par `siteMonitor`, qui interroge directement son point de santé (`/healthz` pour n8n, `/rest/noauth/health` pour Syncthing).
@@ -76,7 +76,7 @@ La page est organisée en **six onglets**. L'en-tête (ressources, météo, date
 
 Les onglets sont définis dans `settings.yaml` : chaque groupe de services est rattaché à un onglet (`tab`), et l'ordre des groupes fixe l'ordre des onglets. Les cadres intégrés en plein format (adresse contenant `grand=1`) sont agrandis par `custom.css`, et `custom.js` ajoute une icône Tabler devant chaque onglet (variable `homepage_onglets_icones`).
 
-**Apparence** : thème sombre, cartes en verre dépoli (`cardBlur: xl`) posées sur un fond abstrait (`files/fond.svg`), titres de groupes sans bordure (`headerStyle: clean`), grille de deux colonnes (`maxGroupColumns: 2`).
+**Apparence** : thème sombre, cartes en verre dépoli (`cardBlur: lg`) posées sur un fond abstrait (`files/fond.svg`), titres de groupes sans bordure (`headerStyle: clean`), grille de deux colonnes (`maxGroupColumns: 2`).
 
 ## Choix techniques
 
@@ -111,7 +111,7 @@ Définies dans [`roles/homepage/defaults/main.yml`](../roles/homepage/defaults/m
 | `homepage_title` | `Homelab` | titre de la page |
 | `homepage_theme` / `homepage_color` | `dark` / `slate` | apparence |
 | `homepage_background` | `/images/fond.svg` | image de fond (dossier `files/` du rôle) |
-| `homepage_card_blur` | `xl` | intensité du verre dépoli |
+| `homepage_card_blur` | `lg` | intensité du verre dépoli |
 | `homepage_graphe_url` | `http://<hostname>:8090` | pages du graphe et du journal de veille |
 | `homepage_obsidian_vault` | `pro` | nom du vault Obsidian sur le poste |
 | `homepage_net_iface` | interface par défaut | interface affichée sur la page Ressources |

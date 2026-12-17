@@ -1,6 +1,6 @@
 # Ollama
 
-Moteur de modèles de langage exécutés en local, sur la carte graphique du serveur. Il fournit une API utilisée par n8n (analyse, notation et résumés du journal de veille) et par Obsidian (recherche par le sens dans les notes). Aucune donnée ne quitte le serveur.
+Moteur de modèles de langage exécutés en local, sur la carte graphique du serveur. Il fournit une API utilisée par n8n (analyse, notation et résumés du journal de veille). La recherche par le sens dans les notes Obsidian est prévue : le modèle d'embeddings est déjà installé, mais Obsidian n'y est pas encore relié. Aucune donnée ne quitte le serveur.
 
 ## En bref
 
@@ -35,13 +35,13 @@ flowchart LR
     end
 
     subgraph PC["PC (Tailscale)"]
-        OBS["Obsidian<br/>recherche dans les notes"]
+        OBS["Obsidian<br/>recherche dans les notes (prévu)"]
     end
 
     LAN["Autres appareils<br/>du réseau local"]
 
     N8N -- "host.containers.internal" --> API
-    OBS -- "tailscale0" --> API
+    OBS -. "tailscale0 (prévu)" .-> API
     LAN -. "bloqué" .-> UFW
     API --> RED
     API --> EMB
@@ -53,7 +53,7 @@ flowchart LR
 1. **Ansible** télécharge l'image et dépose le fichier **Quadlet** `ollama.container`, qui donne au conteneur l'accès à la carte graphique par **CDI** (`AddDevice=nvidia.com/gpu=all`).
 2. Au premier déploiement, Ansible **télécharge les modèles** absents dans `/srv/containers/ollama`. Les déploiements suivants ne téléchargent que les modèles ajoutés à la liste.
 3. **n8n** appelle l'API en interne, par le nom `host.containers.internal` qui désigne le serveur depuis un conteneur.
-4. **Obsidian**, sur le PC, appelle l'API via **Tailscale**, à la maison comme à l'extérieur.
+4. **Obsidian** *(prévu)*, sur le PC, appellera l'API via **Tailscale**, à la maison comme à l'extérieur. L'accès réseau est déjà ouvert ; il reste à installer et à régler l'extension de recherche.
 5. Les autres appareils du réseau local sont **bloqués par le pare-feu** : l'API n'a pas d'authentification.
 6. À la première requête, le modèle demandé est **chargé dans la mémoire de la carte graphique**. Il y reste 10 minutes après la dernière requête, puis il est libéré.
 7. Ansible termine par un **test réel** : une génération de texte, un calcul d'embeddings, la vérification que le modèle tourne bien sur la carte graphique et que n8n joint l'API.
@@ -64,7 +64,7 @@ flowchart LR
 |---|---|
 | **Ollama** | téléchargement, chargement et exécution des modèles, API HTTP |
 | **Ministral 3 8B** (Mistral AI) | rédaction en français : résumés, mise en forme de notes |
-| **Qwen3 Embedding 0.6B** | conversion d'un texte en vecteur, pour la recherche par le sens |
+| **Qwen3 Embedding 0.6B** | conversion d'un texte en vecteur, pour la recherche par le sens *(prévue)* |
 | **NVIDIA Container Toolkit / CDI** | accès du conteneur rootless à la carte graphique |
 | **Podman** (rootless) + **Quadlet** | exécution du conteneur, piloté par systemd |
 | **UFW** | refus de l'API au réseau local, ouverture sur l'interface Tailscale |
@@ -136,9 +136,9 @@ nvidia-smi
 
 Dans n8n, créer un identifiant **Ollama** avec l'adresse `http://host.containers.internal:11434`, puis utiliser les nœuds *Ollama Chat Model* ou *Embeddings Ollama*. Les workflows du journal de veille appellent directement l'API (`/api/chat`, avec un schéma JSON imposé à la réponse), par un nœud *HTTP Request* : aucun identifiant n'est nécessaire.
 
-### Utilisation depuis Obsidian
+### Utilisation depuis Obsidian (prévue)
 
-Dans l'extension de recherche, choisir le fournisseur Ollama avec l'adresse `http://homelab-project:11434` et le modèle `qwen3-embedding:0.6b`. Tailscale doit être actif sur le PC.
+Pas encore en place. Une fois une extension de recherche par le sens installée dans Obsidian, y choisir le fournisseur Ollama avec l'adresse `http://homelab-project:11434` et le modèle `qwen3-embedding:0.6b`. Tailscale devra être actif sur le PC.
 
 ### Ajouter ou changer de modèle
 
@@ -150,7 +150,7 @@ podman exec ollama ollama rm <modèle>
 
 ## Sauvegarde
 
-Aucune : les modèles se téléchargent à nouveau en relançant le rôle. `/srv/containers/ollama` peut être exclu des sauvegardes.
+Aucune : les modèles se téléchargent à nouveau en relançant le rôle. Leur dossier, `/srv/containers/ollama/models`, est exclu de la [sauvegarde](sauvegarde.md).
 
 ## Dépannage
 
@@ -172,6 +172,6 @@ Le chargement du modèle dans la carte graphique prend quelques secondes. Les ap
 
 ## Évolutions prévues
 
-- Recherche par le sens dans les vaults Obsidian.
+- Recherche par le sens dans les vaults Obsidian (voir « Utilisation depuis Obsidian »).
 - Mise en forme des notes de séance de Knight.
 - Tuile dédiée dans Homepage : modèles chargés, mémoire graphique utilisée.

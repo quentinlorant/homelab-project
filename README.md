@@ -21,7 +21,7 @@ flowchart LR
         ANS["Ansible<br/>dépôt homelab-project"]
         OBS["Obsidian + Syncthing"]
     end
-    TEL["Téléphone<br/>Obsidian + Syncthing"]
+    TEL["Téléphone<br/>Obsidian + Syncthing (prévu)"]
 
     subgraph SRV["homelab-project · Ubuntu Server 26.04 LTS"]
         subgraph POD["Podman rootless + Quadlet"]
@@ -72,7 +72,7 @@ flowchart LR
 
 | Rôle | Contenu | État |
 |---|---|---|
-| `base` | hostname, fuseau horaire, mises à jour, paquets, arborescence `/srv` | ✅ |
+| `base` | hostname, fuseau horaire, cache apt, paquets de base (sans mise à niveau du système), arborescence `/srv` | ✅ |
 | `securite` | SSH durci (clé uniquement), pare-feu UFW, mises à jour de sécurité automatiques | ✅ |
 | `podman` | Podman rootless, plages UID/GID, linger, dossier Quadlet, socket API, mise à jour automatique des images | ✅ |
 | `tailscale` | accès distant via VPN mesh WireGuard, pare-feu ouvert sur l'interface Tailscale | ✅ |
