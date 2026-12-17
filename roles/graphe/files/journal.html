@@ -33,7 +33,10 @@
   .entete { display: flex; flex-direction: column; gap: 12px; border-bottom: 1px solid var(--trait); padding-bottom: 16px; }
   .ligne-haut { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; font-size: 13px; color: var(--texte-3); }
   .archives { display: flex; align-items: center; gap: 8px; }
-  select { background: var(--carte); color: var(--texte); border: 1px solid var(--trait); border-radius: 8px; padding: 8px 10px; font: inherit; min-height: 40px; }
+  select { background: var(--carte); color: var(--texte); border: 1px solid var(--trait); border-radius: 8px; padding: 8px 10px; font: inherit; min-height: 40px; color-scheme: dark; }
+  /* La liste déroulante est dessinée par le système : fond sombre opaque pour que les éditions restent lisibles */
+  select option { background: #10161b; color: #e6e8ec; }
+  select option:checked { background: #1f5c45; color: #ffffff; }
   .ligne-titre { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px; }
   .sur-titre { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); margin-bottom: 6px; }
   h1 { margin: 0; font: 700 64px/1 var(--serif); letter-spacing: -.02em; }

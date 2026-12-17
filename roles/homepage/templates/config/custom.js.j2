@@ -5,10 +5,11 @@
 // 4. Menu latéral : titre, bouton de repli et mémorisation de l'état (voir custom.css).
 // 5. Date de la barre du haut sur deux lignes : « mardi 15/12/26 », puis l'heure.
 // 6. Repère l'onglet actif (classe onglet-actif), au cas où Homepage ne l'indique pas lui-même.
-// 7. Fond animé : construit le calque « Réseau » et rend transparentes les couches de Homepage
+// 7. Fond animé « Ondes » : construit le calque et rend transparentes les couches de Homepage
 //    qui couvrent tout l'écran d'une couleur unie (elles le masqueraient).
 // 8. Barre du haut : largeur des mesures bloquée à leur maximum (plus de décalage quand un chiffre change).
 // 9. Recherche : loupe à la place du logo du moteur.
+// 10. Météo : un clic ouvre les prévisions de la semaine.
 (() => {
   const ICONES = {
 {% for onglet, icone in homepage_onglets_icones.items() %}
@@ -167,15 +168,23 @@
 (() => {
   const NS = "http://www.w3.org/2000/svg";
   const COULEURS = {{ homepage_fond_couleurs | to_json }};
-  const R = 46;                    // rayon d'un hexagone, en pixels
-  const PROPORTION = {{ homepage_fond_proportion }};   // part des cellules qui s'allument
+  const R = 46;                                              // rayon d'un hexagone, en pixels
+  const INTERVALLE = {{ homepage_fond_ondes_intervalle | to_json }};   // secondes entre deux gouttes (min, max)
+  const VITESSE = {{ homepage_fond_ondes_vitesse }};         // vitesse d'expansion d'une onde, en pixels par seconde
+  const DUREE = 6.5;                                         // durée de vie d'une onde, en secondes
+  const IMMOBILE = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  // Tirage pseudo-aléatoire à graine : même composition à chaque chargement
+  // Tirage pseudo-aléatoire à graine : couleurs des hexagones identiques à chaque chargement
   const alea = (graine) => { let s = graine; return () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646; };
-  const hexagone = (r, cx, cy) => Array.from({ length: 6 }, (_, i) => {
+  const sommets = (r, cx, cy) => Array.from({ length: 6 }, (_, i) => {
     const a = -Math.PI / 2 + (i * Math.PI) / 3;
-    return `${(cx + r * Math.cos(a)).toFixed(1)},${(cy + r * Math.sin(a)).toFixed(1)}`;
-  }).join(" ");
+    return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+  });
+  const RGB = Object.fromEntries(COULEURS.map((c) => [c, [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)).join(",")]));
+
+  let L = 0, H = 0, dpr = 1, cellules = [];
+  let toile, ctx, traits, ctxTraits, lueur, ctxLueur;
+  let gouttes = [], prochaine = 0;
 
   function halo(fond, couleur, x, y, taille, opacite, d, tx, ty, s) {
     const h = document.createElement("div");
@@ -194,52 +203,116 @@
       document.body.prepend(fond);
     }
     fond.replaceChildren();
+    L = innerWidth; H = innerHeight; dpr = Math.min(2, Math.round(devicePixelRatio || 1));
 
     halo(fond, "#2f8f63", "-10vmax", "10vh", "70vmax", "60", "42s", "25vw", "-10vh", 1.1);
     halo(fond, "#2a8fa0", "60vw", "-20vh", "60vmax", "50", "50s", "-20vw", "25vh", 1.15);
     halo(fond, "#d4a05a", "50vw", "75vh", "40vmax", "20", "46s", "-15vw", "-15vh", 1.2);
 
-    // Nid d'abeilles : un seul dessin fixe
+    // Nid d'abeilles : un seul dessin fixe ; on garde les sommets de chaque hexagone pour les ondes
     const w = Math.sqrt(3) * R, h = 1.5 * R;
-    const L = innerWidth + 2 * w, H = innerHeight + 2 * h;
-    const nid = document.createElementNS(NS, "svg");
-    nid.setAttribute("class", "nid");
-    const traits = document.createElementNS(NS, "g");
-    traits.setAttribute("fill", "none");
-    traits.setAttribute("stroke", "rgba(155,230,196,0.07)");
-    traits.setAttribute("stroke-width", "1");
-    nid.append(traits);
-    fond.append(nid);
-
     const r = alea(11);
-    for (let ligne = 0; ligne * h < H; ligne++) {
-      for (let col = 0; col * w < L; col++) {
+    let polygones = "";
+    cellules = [];
+    for (let ligne = 0; ligne * h < H + 2 * h; ligne++) {
+      for (let col = 0; col * w < L + 2 * w; col++) {
         const cx = col * w + (ligne % 2 ? w / 2 : 0) - w / 2, cy = ligne * h - h / 2;
-        const p = document.createElementNS(NS, "polygon");
-        p.setAttribute("points", hexagone(R - 3, cx, cy));
-        traits.append(p);
-        if (r() < PROPORTION) {
-          // Cellule allumée : petit calque dont seule l'opacité varie
-          const c = document.createElement("div");
-          c.className = "cellule";
-          const marge = 12, cote = 2 * R + 2 * marge;
-          Object.assign(c.style, { left: `${cx - R - marge}px`, top: `${cy - R - marge}px`, width: `${cote}px`, height: `${cote}px` });
-          c.style.setProperty("--d", `${(4.5 + r() * 7.5).toFixed(1)}s`);
-          c.style.setProperty("--retard", `${(-r() * 12).toFixed(1)}s`);
-          c.style.setProperty("--max", (0.45 + r() * 0.5).toFixed(2));
-          const couleur = COULEURS[Math.floor(r() * COULEURS.length)];
-          const centre = R + marge;
-          c.innerHTML = `<svg xmlns="${NS}" viewBox="0 0 ${cote} ${cote}"><defs><filter id="neon" x="-50%" y="-50%" width="200%" height="200%">
-            <feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
-            <polygon points="${hexagone(R - 3, centre, centre)}" fill="none" stroke="${couleur}" stroke-width="1.6" filter="url(#neon)"/></svg>`;
-          fond.append(c);
-        }
+        const pts = sommets(R - 3, cx, cy);
+        polygones += `<polygon points="${pts.map((p) => p.map((v) => v.toFixed(1)).join(",")).join(" ")}"/>`;
+        cellules.push({ x: cx, y: cy, sommets: pts, couleur: COULEURS[Math.floor(r() * COULEURS.length)] });
       }
     }
+    const nid = document.createElementNS(NS, "svg");
+    nid.setAttribute("class", "nid");
+    nid.innerHTML = `<g fill="none" stroke="rgba(155,230,196,0.07)" stroke-width="1">${polygones}</g>`;
+    fond.append(nid);
+
+    // Trois toiles : traits nets, lueur (floutée à demi-résolution) et image finale affichée
+    toile = document.createElement("canvas");
+    toile.width = Math.round(L * dpr); toile.height = Math.round(H * dpr);
+    ctx = toile.getContext("2d");
+    traits = document.createElement("canvas");
+    traits.width = toile.width; traits.height = toile.height;
+    ctxTraits = traits.getContext("2d");
+    lueur = document.createElement("canvas");
+    lueur.width = Math.round(toile.width / 2); lueur.height = Math.round(toile.height / 2);
+    ctxLueur = lueur.getContext("2d");
+    fond.append(toile);
 
     const voile = document.createElement("div"); voile.className = "voile";
     const grain = document.createElement("div"); grain.className = "grain";
     fond.append(voile, grain);
+  }
+
+  // Intensité lumineuse en un point : somme des ondes en cours
+  function intensite(x, y, t) {
+    let total = 0;
+    for (const g of gouttes) {
+      const age = t - g.t0;
+      const d = Math.hypot(x - g.x, y - g.y);
+      const rayon = VITESSE * age;
+      const attenuation = Math.exp(-age / 2.6) / (1 + d / 450);
+      let v = Math.exp(-(((d - rayon) / 36) ** 2));
+      if (rayon > 95) v += 0.5 * Math.exp(-(((d - (rayon - 95)) / 30) ** 2));   // second anneau, plus faible
+      if (age < 0.5) v += (1 - age / 0.5) * Math.exp(-((d / 55) ** 2));          // éclat au point d'impact
+      total += v * attenuation;
+    }
+    return Math.min(1, total);
+  }
+
+  // Chaque hexagone : lumière calculée à ses six sommets, dégradé le long de chaque arête
+  function dessiner(ms) {
+    const t = ms / 1000;
+    if (t >= prochaine) {
+      gouttes.push({ x: L * (0.08 + Math.random() * 0.84), y: H * (0.08 + Math.random() * 0.84), t0: t });
+      prochaine = t + INTERVALLE[0] + Math.random() * (INTERVALLE[1] - INTERVALLE[0]);
+    }
+    gouttes = gouttes.filter((g) => t - g.t0 < DUREE);
+
+    ctxTraits.clearRect(0, 0, traits.width, traits.height);
+    ctxTraits.lineWidth = 1.7 * dpr;
+    const valeurs = new Array(6), pos = new Array(6);
+    for (const c of cellules) {
+      let maxi = 0;
+      for (let i = 0; i < 6; i++) {
+        const [vx, vy] = c.sommets[i];
+        const v = intensite(vx, vy, t) * 0.95;
+        valeurs[i] = v;
+        if (v > maxi) maxi = v;
+        const k = 1 + 0.05 * v;                               // léger souffle au passage de l'onde
+        pos[i] = [(c.x + (vx - c.x) * k) * dpr, (c.y + (vy - c.y) * k) * dpr];
+      }
+      if (maxi < 0.025) continue;
+      const rgb = RGB[c.couleur];
+      for (let i = 0; i < 6; i++) {
+        const j = (i + 1) % 6;
+        const a1 = valeurs[i], a2 = valeurs[j];
+        if (a1 < 0.02 && a2 < 0.02) continue;
+        const [x1, y1] = pos[i], [x2, y2] = pos[j];
+        if (Math.abs(a1 - a2) < 0.03) {
+          ctxTraits.strokeStyle = `rgba(${rgb},${((a1 + a2) / 2).toFixed(3)})`;
+        } else {
+          const g = ctxTraits.createLinearGradient(x1, y1, x2, y2);
+          g.addColorStop(0, `rgba(${rgb},${a1.toFixed(3)})`);
+          g.addColorStop(1, `rgba(${rgb},${a2.toFixed(3)})`);
+          ctxTraits.strokeStyle = g;
+        }
+        ctxTraits.beginPath(); ctxTraits.moveTo(x1, y1); ctxTraits.lineTo(x2, y2); ctxTraits.stroke();
+      }
+    }
+
+    // Lueur néon : copie floutée des traits, ajoutée deux fois sous les traits nets
+    ctxLueur.clearRect(0, 0, lueur.width, lueur.height);
+    ctxLueur.filter = `blur(${(3 * dpr) / 2}px)`;
+    ctxLueur.drawImage(traits, 0, 0, lueur.width, lueur.height);
+    ctxLueur.filter = "none";
+    ctx.clearRect(0, 0, toile.width, toile.height);
+    ctx.globalCompositeOperation = "lighter";
+    ctx.drawImage(lueur, 0, 0, toile.width, toile.height);
+    ctx.drawImage(lueur, 0, 0, toile.width, toile.height);
+    ctx.globalCompositeOperation = "source-over";
+    ctx.drawImage(traits, 0, 0);
+    requestAnimationFrame(dessiner);
   }
 
   // Couches de Homepage plein écran avec un fond uni : rendues transparentes
@@ -259,13 +332,14 @@
 
   construire();
   degager();
+  if (!IMMOBILE) requestAnimationFrame(dessiner);   // l'animation s'arrête seule quand l'onglet est caché
   [500, 2000, 5000].forEach((t) => setTimeout(degager, t));
   let attente, attenteDegager;
   addEventListener("resize", () => { clearTimeout(attente); attente = setTimeout(() => { construire(); degager(); }, 300); });
-  new MutationObserver(() => { clearTimeout(attenteDegager); attenteDegager = setTimeout(degager, 400); })
-    .observe(document.body, { childList: true, subtree: true });
-  new MutationObserver(() => { if (!document.getElementById("fond-anime")) construire(); })
-    .observe(document.body, { childList: true });
+  new MutationObserver(() => {
+    if (!document.getElementById("fond-anime")) construire();
+    clearTimeout(attenteDegager); attenteDegager = setTimeout(degager, 400);
+  }).observe(document.body, { childList: true, subtree: true });
 })();
 {% endif %}
 
@@ -280,7 +354,8 @@
     const zone = document.getElementById("information-widgets");
     if (!zone) { cibles = []; return; }
     const avecSaisie = (el) => el.querySelector("input") || el.closest("form");
-    cibles = [...zone.children, ...zone.querySelectorAll('[class*="flex-col"]')]
+    const droite = document.getElementById("information-widgets-right");
+    cibles = [...zone.children, ...(droite ? droite.children : []), ...zone.querySelectorAll('[class*="flex-col"]')]
       .filter((el) => !avecSaisie(el) && !el.closest(".date-deux-lignes"));
   }
 
@@ -320,4 +395,40 @@
   }
   loupe();
   new MutationObserver(loupe).observe(document.body, { childList: true, subtree: true });
+})();
+
+(() => {
+  const LIEN = {{ homepage_weather_lien | to_json }};
+  const LIBELLE = {{ homepage_weather_label | to_json }};
+  if (!LIEN) return;
+
+  // Bloc de la météo : on part du texte qui contient le libellé (« Chambéry, 4,8 °C ») et on
+  // remonte tant que le parent ne contient pas aussi la recherche ou la date. Homepage range la
+  // météo dans un sous-groupe aligné à droite, avec la recherche : on s'arrête juste avant.
+  function trouverBloc() {
+    const zone = document.getElementById("information-widgets") || document.body;
+    const feuille = [...zone.querySelectorAll("span, div, p")].find((el) =>
+      !el.children.length && el.textContent.includes(LIBELLE) && !el.closest("#fond-anime, #myTab"));
+    if (!feuille) return null;
+    let bloc = feuille;
+    while (bloc.parentElement && bloc.parentElement !== zone
+      && !bloc.parentElement.querySelector("input, .date-deux-lignes, .date-source")) {
+      bloc = bloc.parentElement;
+    }
+    return bloc;
+  }
+
+  function relier() {
+    const bloc = trouverBloc();
+    if (!bloc || bloc.classList.contains("meteo-cliquable")) return;
+    bloc.classList.add("meteo-cliquable");
+    bloc.title = "Prévisions de la semaine (Météo-France)";
+    bloc.setAttribute("role", "link");
+    bloc.tabIndex = 0;
+    const ouvrir = () => window.open(LIEN, "_blank", "noopener");
+    bloc.addEventListener("click", ouvrir);
+    bloc.addEventListener("keydown", (e) => { if (e.key === "Enter") ouvrir(); });
+  }
+  relier();
+  new MutationObserver(relier).observe(document.body, { childList: true, subtree: true });
 })();

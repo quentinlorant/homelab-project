@@ -25,6 +25,8 @@ homepage_card_blur: lg
 homepage_weather_label: Chambéry
 homepage_weather_latitude: 45.5646
 homepage_weather_longitude: 5.9178
+# Page ouverte au clic sur la météo : prévisions de la semaine (vide pour désactiver)
+homepage_weather_lien: https://meteofrance.com/previsions-meteo-france/chambery/73000
 
 # Intégrations (pages servies par le rôle graphe)
 homepage_graphe_url: "http://{{ homelab_hostname }}:8090"
@@ -71,9 +73,11 @@ homepage_graphes_vaults:
 homepage_menu_couleur_active: "rgba(70, 192, 140, 0.24)"
 homepage_menu_couleur_repere: "#46c08c"
 
-# Fond animé « Réseau » : nid d'abeilles dont des cellules s'allument tour à tour ;
-# à false, Homepage affiche l'image fixe homepage_background
+# Fond animé « Ondes » : des gouttes tombent au hasard sur le nid d'abeilles et des anneaux
+# lumineux s'étendent ; à false, Homepage affiche l'image fixe homepage_background
 homepage_fond_anime: true
-# Couleurs des cellules allumées (le cuivre revient environ 4 fois sur 10) et part des cellules allumées
+# Couleurs des hexagones (le cuivre revient environ 4 fois sur 10)
 homepage_fond_couleurs: ["#46c08c", "#46c08c", "#2bb3a3", "#9be6c4", "#d4a05a", "#d4a05a", "#d4a05a", "#46c08c"]
-homepage_fond_proportion: 0.13
+# Secondes entre deux gouttes (minimum, maximum) et vitesse d'expansion des ondes (pixels par seconde)
+homepage_fond_ondes_intervalle: [1.4, 3.2]
+homepage_fond_ondes_vitesse: 175
