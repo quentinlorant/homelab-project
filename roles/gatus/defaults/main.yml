@@ -45,6 +45,13 @@ gatus_endpoints:
     conditions:
       - "[STATUS] == 200"
 
+  # API v5, celle qu'utilise la page Ressources ; n'écoute que sur 127.0.0.1
+  - name: Glances
+    group: Services
+    url: http://127.0.0.1:61208/api/5/cpu
+    conditions:
+      - "[STATUS] == 200"
+
   - name: Box Internet
     group: Réseau
     url: "tcp://{{ ansible_facts['default_ipv4']['gateway'] }}:80"

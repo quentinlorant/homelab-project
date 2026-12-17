@@ -12,6 +12,7 @@ Mesure en continu des ressources du serveur — processeur, mémoire, bande pass
 | Réseau | réseau et processus de l'hôte (`Network=host`, `--pid=host`) |
 | API | `http://127.0.0.1:61208`, **accessible depuis le serveur uniquement** |
 | Consommateur | page `ressources.html`, via le relais filtré du serveur web des pages |
+| Supervision | point de contrôle `Glances` dans [Gatus](gatus.md) (`/api/5/cpu`) |
 | Mise à jour | automatique, via `podman-auto-update.timer` |
 
 ## Principe

@@ -26,6 +26,7 @@ flowchart LR
         OLL["Ollama"]
         HP["Homepage"]
         GR["Graphe des vaults"]
+        GL["Glances"]
         DB[("Historique<br/>SQLite")]
     end
 
@@ -39,6 +40,7 @@ flowchart LR
     GAT --> OLL
     GAT --> HP
     GAT --> GR
+    GAT --> GL
     GAT -- "port 80" --> BOX
     GAT -- "requête DNS" --> DNS
     GAT --> DB
@@ -63,10 +65,13 @@ flowchart LR
 | Syncthing | Services | `http://127.0.0.1:8384/rest/noauth/health` | code 200, `status` égal à `OK` |
 | Homepage | Services | `http://127.0.0.1:3000/` | code 200 |
 | Graphe des vaults | Services | `http://127.0.0.1:8090/data/index.json` | code 200 |
+| Glances | Services | `http://127.0.0.1:61208/api/5/cpu` | code 200 |
 | Box Internet | Réseau | `tcp://<passerelle>:80` | connexion établie |
 | Accès Internet (DNS) | Réseau | `1.1.1.1`, requête `example.org` | réponse `NOERROR`, toutes les 5 minutes |
 
 La passerelle est déterminée automatiquement par Ansible à partir des faits de la machine.
+
+Glances n'écoute que sur `127.0.0.1` : Gatus peut le joindre parce qu'il partage le réseau de l'hôte. Le contrôle vise l'API v5, celle qu'utilise la page Ressources ; si une future version de Glances change d'API, l'alerte le signalera.
 
 ## Outils utilisés
 
