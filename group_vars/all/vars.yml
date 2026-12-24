@@ -20,3 +20,7 @@ homelab_domain: ""
 
 # --- Carte graphique NVIDIA ---
 homelab_gpu_nvidia: true
+
+# --- Sauvegardes ---
+# Disque externe USB (WD 2 To, ext4, étiquette homelab-backup) monté sur /mnt/backup
+sauvegarde_actif: true
